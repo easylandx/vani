@@ -41,13 +41,17 @@ const TASKS = {
   }
 };
 
+// the Workers AI binding, whatever name it was given
+const findAI = env => env?.AI || Object.values(env || {}).find(v => typeof v?.run === "function");
+
 async function ai(task, req, env, fail, cors) {
-  if (!env.AI) return fail("AI is not set up yet: add a Workers AI binding named AI to the Worker.", 501);
+  const model = findAI(env);
+  if (!model) return fail("AI is not set up yet: add a Workers AI binding named AI to the Worker.", 501);
   const text = await req.text();
   if (text.length > 24000) return fail("That page is too long for the AI.", 413);
   try { JSON.parse(text); } catch { return fail("Bad request.", 400); }
   try {
-    const out = await env.AI.run(MODEL, {
+    const out = await model.run(MODEL, {
       messages: [{ role: "system", content: task.system }, { role: "user", content: text }],
       response_format: { type: "json_schema", json_schema: task.schema },
       max_tokens: task.max, temperature: 0.7
@@ -78,7 +82,7 @@ async function fetchPublic(url, accept) {
 
 export default {
   async fetch(req, env) {
-    if (req.method === "GET" && new URL(req.url).searchParams.get("whoami") === "1") return Response.json({ ok: true, name: "vani", ai: !!env?.AI, images: true });
+    if (req.method === "GET" && new URL(req.url).searchParams.get("whoami") === "1") return Response.json({ ok: true, name: "vani", ai: !!findAI(env), images: true });
     const origin = req.headers.get("origin") || "";
     if (!ALLOWED.includes(origin)) return new Response("Forbidden", { status: 403 });
     const cors = { "access-control-allow-origin": origin, vary: "origin", "cache-control": "no-store" };
