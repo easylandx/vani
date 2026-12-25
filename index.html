@@ -146,7 +146,7 @@ html[lang=es] main:has(#out[hidden])::after{content:"Tu nuevo diseño aparece aq
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 15.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 16.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1311,8 +1311,8 @@ $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !bet
 let devW = 1280, devH = 800, pageH = 0;
 function fit() {
   const stage = $("stage"), fr = $("pv"), box = $("pvbox"), room = stage.clientWidth - 20; if (room <= 0) return;
-  const side = matchMedia("(min-width:1000px)").matches; /* desktop: its own column, full width, scrolls by itself */
-  const h = pageH || devH, k = Math.min(1, room / devW, !side && matchMedia("(min-width:900px)").matches ? Math.max(360, innerHeight - 160) / h : 1);
+  const side = matchMedia("(min-width:1000px)").matches; /* wide screens: its own column. Desktop shows the whole page at once, Mobile scrolls */
+  const h = pageH || devH, k = Math.min(1, room / devW, side ? (devW > 390 ? (stage.clientHeight - 20) / h : 1) : matchMedia("(min-width:900px)").matches ? Math.max(360, innerHeight - 160) / h : 1);
   fr.style.cssText = `width:${devW}px;height:${h}px;transform:scale(${k})`;
   box.style.cssText = `width:${devW * k}px;height:${Math.ceil(h * k)}px;margin:0 auto`;
   stage.style.height = side ? "" : Math.ceil(h * k) + 20 + "px";
@@ -1401,7 +1401,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 15.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 15.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 16.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 16.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
