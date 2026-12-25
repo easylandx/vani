@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vani: paste a URL, get a new website</title>
+<meta name="description" content="Paste any web page. Vani shows the same content in a completely new design.">
+<link rel="canonical" href="https://easylandx.github.io/vani/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0d0b14">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vani: paste a URL, get a new website">
+<meta property="og:description" content="Paste any web page and get the same content in a completely new design.">
+<meta property="og:url" content="https://easylandx.github.io/vani/">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d0b14;color:#f4f2fa;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:32px 18px 60px}
+h1{font-size:clamp(2.2rem,7vw,4.2rem);line-height:1;letter-spacing:-.045em;margin:0 0 8px}
+h1 span{background:linear-gradient(90deg,#c6ff3d,#3df5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+p.sub{margin:0 0 22px;color:#aaa4bd}
+[hidden]{display:none!important}
+form,.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,textarea{font:inherit;color:inherit;background:#1a1626;border:1px solid #352e4a;border-radius:14px;padding:13px 16px;min-width:0;width:100%}
+#url{flex:1 1 260px;width:auto}
+button{font:inherit;font-weight:700;border:1px solid #352e4a;border-radius:99px;background:#1a1626;color:inherit;padding:11px 18px;cursor:pointer}
+button.main{background:#c6ff3d;color:#111;border-color:#c6ff3d}
+button[aria-pressed=true]{background:#fff;color:#111}
+button:disabled{opacity:.5;cursor:wait}
+details{margin-top:12px;color:#aaa4bd}summary{cursor:pointer}details>*:not(summary){margin-top:10px}
+#status{min-height:24px;margin:14px 0}#status.err{color:#ff8a8a}
+#bar{justify-content:space-between;margin-bottom:12px}
+#stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none}
+#stats li{background:#1a1626;border-radius:14px;padding:8px 14px;color:#aaa4bd;font-size:.85rem}#stats b{display:block;color:#fff;font-size:1.25rem}
+#stage{background:#1a1626;border-radius:20px;padding:10px;display:flex;justify-content:center}
+iframe{border:0;border-radius:12px;background:#fff;height:75vh;width:100%}
+iframe.mobile{width:390px;max-width:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>Va<span>ni</span></h1>
+<p class="sub">Paste any web page. Get the same content in a completely new design.</p>
+<form id="f">
+  <input id="url" type="text" inputmode="url" autocomplete="url" placeholder="yourwebsite.com" aria-label="Website address">
+  <button class="main" id="go">Redesign it</button>
+</form>
+<details><summary>Paste HTML instead (for sites that block readers)</summary>
+  <textarea id="raw" rows="5" placeholder="On the site: View source, select all, copy, paste here" aria-label="Page HTML"></textarea>
+  <button type="button" id="goRaw">Redesign pasted HTML</button>
+</details>
+<details><summary>Settings</summary>
+  <input id="worker" type="url" placeholder="https://vani.paniaguai.workers.dev" aria-label="Worker URL (leave empty for the default)">
+  <p>Leave empty to use the Vani Worker. If it cannot read a page, Vani asks the free r.jina.ai reader, and the address you type is sent to that service.</p>
+</details>
+<div id="status" role="status"></div>
+<section id="out" hidden>
+  <ul id="stats"></ul>
+  <div class="row" id="bar">
+    <div class="row" id="styles"></div>
+    <div class="row">
+      <button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
+      <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button>
+    </div>
+  </div>
+  <div id="stage"><iframe id="pv" sandbox="allow-popups" title="Redesigned website preview"></iframe></div>
+</section>
+</main>
+<script>
+"use strict";
+const WORKER = "https://vani.paniaguai.workers.dev";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clean = s => s.replace(/\s+/g, " ").trim();
+const words = s => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
+
+function safeUrl(raw, base) {
+  if (!raw || raw.startsWith("#")) return "";
+  try {
+    const u = new URL(raw, base || undefined);
+    return ["http:", "https:", "mailto:", "tel:"].includes(u.protocol) || /^data:image\//i.test(u.href) ? u.href : "";
+  } catch { return ""; }
+}
+
+/* ---------- 1. read every piece of content, in page order ---------- */
+const SKIP = new Set("SCRIPT STYLE NOSCRIPT TEMPLATE SVG CANVAS INPUT SELECT TEXTAREA LINK META HEAD".split(" "));
+const BLOCK = new Set("ADDRESS ARTICLE ASIDE BLOCKQUOTE BODY BR DD DETAILS DIALOG DIV DL DT FIELDSET FIGCAPTION FIGURE FOOTER FORM H1 H2 H3 H4 H5 H6 HEADER HR LABEL LEGEND LI MAIN NAV OL P PRE SECTION SUMMARY TABLE TBODY TD TH THEAD TR UL".split(" "));
+
+function extract(html, pageUrl) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const base = safeUrl(doc.querySelector("base[href]")?.getAttribute("href"), pageUrl) || pageUrl;
+  const meta = n => doc.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content?.trim() || "";
+  const blocks = [], nav = [], foot = [], seenImg = new Set();
+  let text = "", links = [];
+
+  function flush(kind = "p") {
+    const t = clean(text);
+    const linkText = links.map(l => l.label).join(" ");
+    // a line made only of links becomes buttons; otherwise keep the sentence and its links
+    if (links.length && words(linkText) >= words(t)) links.forEach(l => blocks.push({ type: "link", ...l }));
+    else if (t) blocks.push({ type: kind, text: t, links: links.slice() });
+    text = ""; links = [];
+  }
+  function image(src, alt) {
+    const u = safeUrl(src, base);
+    if (u && !seenImg.has(u)) { seenImg.add(u); blocks.push({ type: "img", src: u, alt: alt || "" }); }
+  }
+  function walk(node, kind) {
+    if (node.nodeType === 3) { text += node.textContent; return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName.toUpperCase();
+    if (SKIP.has(tag)) return;
+    if (tag === "NAV" || (tag === "FOOTER" && !node.closest("article,section"))) {
+      flush(kind);
+      const into = tag === "NAV" ? nav : foot;
+      node.querySelectorAll("a[href]").forEach(a => {
+        const label = clean(a.textContent), href = safeUrl(a.getAttribute("href"), base);
+        if (label && href) into.push({ label, href });
+      });
+      const rest = node.cloneNode(true);
+      rest.querySelectorAll("a[href],script,style,svg").forEach(e => e.remove());
+      rest.querySelectorAll("*").forEach(e => e.append(" "));
+      const t = clean(rest.textContent);
+      if (words(t)) foot.push({ label: t, href: "" });
+      return;
+    }
+    if (tag === "IMG") {
+      const lazy = node.getAttribute("data-src") || node.getAttribute("data-lazy-src");
+      const w = +node.getAttribute("width"), h = +node.getAttribute("height");
+      if ((w && w <= 64) || (h && h <= 64)) return; // logos, icons and tracking pixels
+      image(lazy || node.getAttribute("src") || node.getAttribute("srcset")?.split(/\s+/)[0], node.getAttribute("alt"));
+      return;
+    }
+    if (tag === "IFRAME" || tag === "VIDEO" || tag === "AUDIO") {
+      const href = safeUrl(node.getAttribute("src") || node.querySelector("source")?.getAttribute("src"), base);
+      if (href) { flush(kind); blocks.push({ type: "link", href, label: tag === "AUDIO" ? "▶ Listen" : tag === "VIDEO" ? "▶ Watch the video" : "Open embedded content ↗" }); }
+      return;
+    }
+    if (tag === "A") {
+      const href = safeUrl(node.getAttribute("href"), base);
+      const hasBlocks = [...node.querySelectorAll("*")].some(e => BLOCK.has(e.tagName) || e.tagName === "IMG");
+      const label = clean(node.textContent);
+      if (hasBlocks) {
+        flush(kind); const from = blocks.length;
+        node.childNodes.forEach(c => walk(c, kind)); flush(kind);
+        const added = blocks.slice(from);
+        added.filter(b => b.type === "img").forEach(b => b.href = href);
+        if (href && added.some(b => b.type !== "img" && words(b.text || "") > 3)) blocks.push({ type: "link", href, label: "Open ↗" });
+        return;
+      }
+      if (href && label) links.push({ href, label });
+      text += " " + node.textContent + " ";
+      return;
+    }
+    if (tag === "BUTTON") { if (clean(node.textContent).length < 2) return; flush(kind); node.childNodes.forEach(c => walk(c, kind)); flush("p"); return; }
+    if (tag === "TABLE") {
+      flush(kind);
+      const rows = [...node.querySelectorAll("tr")].map(tr => [...tr.children].map(c => clean(c.textContent)));
+      if (rows.length) blocks.push({ type: "table", rows });
+      return;
+    }
+    const h = /^H([1-6])$/.exec(tag);
+    const next = h ? "h" : tag === "LI" ? "li" : tag === "BLOCKQUOTE" ? "quote" : kind;
+    const isBlock = BLOCK.has(tag);
+    if (isBlock) flush(kind);
+    const from = blocks.length;
+    node.childNodes.forEach(c => walk(c, next));
+    if (isBlock) flush(next);
+    if (h) blocks.slice(from).forEach(b => { if (b.type === "h") b.level = +h[1]; else if (b.type === "link") { b.type = "h"; b.level = +h[1]; b.text = b.label; b.links = [{ href: b.href, label: b.label }]; } });
+  }
+  walk(doc.body, "p"); flush();
+
+  const h1 = blocks.find(b => b.type === "h" && b.level === 1);
+  const title = h1?.text || clean(meta("og:title") || doc.title) || new URL(base || "https://page.local").hostname;
+  const uniq = a => [...new Map(a.map(l => [l.label + l.href, l])).values()];
+  const hero = safeUrl(meta("og:image"), base);
+  const color = /^#[0-9a-f]{6}$/i.test(meta("theme-color")) ? meta("theme-color") : "";
+  return { title, h1, desc: meta("description") || meta("og:description"), lang: doc.documentElement.lang || "en",
+    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks, nav: uniq(nav), foot: uniq(foot), hero, color, base };
+}
+
+/* ---------- 2. restructure into sections ---------- */
+function structure(c) {
+  const sections = [];
+  let cur = { title: "", level: 1, blocks: [] };
+  for (const b of c.blocks) {
+    if (b === c.h1) continue;
+    if (b.type === "h") { sections.push(cur); cur = { title: b.text, level: b.level || 3, links: b.links, blocks: [] }; }
+    else cur.blocks.push(b);
+  }
+  sections.push(cur);
+  const intro = sections.shift();
+  const lead = intro.blocks.find(b => b.type === "p" && words(b.text) > 5);
+  if (lead) intro.blocks.splice(intro.blocks.indexOf(lead), 1);
+  let heroImg = intro.blocks.find(b => b.type === "img");
+  if (heroImg) intro.blocks.splice(intro.blocks.indexOf(heroImg), 1);
+  // consecutive small sub-headings become one card grid
+  const groups = [];
+  for (const s of sections) {
+    const small = s.level >= 3 && words(s.blocks.map(b => b.text || "").join(" ")) < 90;
+    const last = groups[groups.length - 1];
+    if (small && last?.cards) last.cards.push(s);
+    else if (small) groups.push({ cards: [s] });
+    else groups.push(s);
+  }
+  const all = c.blocks.flatMap(b => b.type === "link" ? [b] : b.links || []).concat(c.nav, c.foot);
+  const cta = all.find(l => /^(mailto|tel):|wa\.me|whatsapp\.com\/send/i.test(l.href)) || c.blocks.find(b => b.type === "link");
+  if (cta) intro.blocks = intro.blocks.filter(b => !(b.type === "link" && b.href === cta.href && b.label === cta.label));
+  return { intro, lead, heroImg: heroImg || (c.hero ? { src: c.hero, alt: "" } : null), groups, cta };
+}
+
+/* ---------- 3. render ---------- */
+const linkify = (text, links = []) => {
+  let out = esc(text);
+  for (const l of links) {
+    const label = esc(l.label);
+    if (out.includes(label)) out = out.replace(label, () => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${label}</a>`);
+  }
+  return out;
+};
+const btn = (l, cls = "") => `<a class="btn ${cls}" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
+const img = (b, extra = 'loading="lazy"') => {
+  const tag = `<img src="${esc(b.src)}" alt="${esc(b.alt)}" ${extra}>`;
+  return b.href ? `<a href="${esc(b.href)}" target="_blank" rel="noopener">${tag}</a>` : tag;
+};
+
+function body(blocks) {
+  let out = "", i = 0;
+  const run = type => { const a = []; while (blocks[i]?.type === type) a.push(blocks[i++]); return a; };
+  while (i < blocks.length) {
+    const b = blocks[i];
+    if (b.type === "li") out += `<ul class="chips">${run("li").map(x => `<li>${linkify(x.text, x.links)}</li>`).join("")}</ul>`;
+    else if (b.type === "link") out += `<div class="btns">${run("link").map(x => btn(x)).join("")}</div>`;
+    else if (b.type === "img") { const g = run("img"); out += `<div class="gallery n${Math.min(g.length, 3)}">${g.map(x => img(x)).join("")}</div>`; }
+    else {
+      i++;
+      if (b.type === "table") out += `<div class="scroll"><table>${b.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+      else if (b.type === "quote") out += `<blockquote>${linkify(b.text, b.links)}</blockquote>`;
+      else out += `<p>${linkify(b.text, b.links)}</p>`;
+    }
+  }
+  return out;
+}
+
+const THEMES = {
+  bento: { name: "Bento", font: "Inter:wght@400;600;800", css: `
+:root{--bg:#f3f2ee;--fg:#141414;--card:#fff;--mut:#55554f;--ac:#5b3df5;--on:#fff;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:28px}
+.hero{background:var(--card);border-radius:var(--r);padding:clamp(24px,5vw,64px)}
+section.block{background:var(--card);border-radius:var(--r);padding:clamp(22px,4vw,48px)}
+.cards article{background:var(--card);border-radius:var(--r);padding:26px}
+.cards article:nth-child(5n+1){grid-column:span 2;background:var(--ac);color:var(--on)}
+.cards article:nth-child(5n+1) :is(a,p,blockquote){color:inherit}
+.cards article:nth-child(5n+1) :is(.btn,.chips li){background:#fff;color:#141414}` },
+  editorial: { name: "Editorial", font: "Fraunces:opsz,wght@9..144,400;9..144,700", css: `
+:root{--bg:#f7f1e6;--fg:#1d1710;--card:transparent;--mut:#5d5245;--ac:#c2410c;--on:#fff;--f:Georgia,serif;--h:Fraunces,Georgia,serif;--r:0px}
+body{font-size:1.125rem}h1{font-weight:400;font-style:italic}
+.hero{grid-template-columns:1fr!important;text-align:center;padding:40px 0;border-bottom:2px solid var(--fg)}.hero .btns{justify-content:center}.hero img{margin-top:24px}
+main{counter-reset:s}
+section.block{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:32px;padding:40px 0;border-bottom:1px solid #c9bda9}
+section.block h2::before{counter-increment:s;content:counter(s,decimal-leading-zero);display:block;font-size:.9rem;color:var(--ac);letter-spacing:.2em;margin-bottom:8px}
+section.block.plain{grid-template-columns:1fr}
+.cards article{border-top:3px solid var(--fg);padding:16px 0}
+@media(max-width:700px){section.block{grid-template-columns:1fr}}` },
+  neon: { name: "Neon", font: "Space+Grotesk:wght@400;500;700", css: `
+:root{--bg:#07060d;--fg:#f1efff;--card:#ffffff0d;--mut:#b3adcc;--ac:#c6ff3d;--on:#0b0b0b;--f:'Space Grotesk',system-ui,sans-serif;--h:var(--f);--r:22px}
+body{background:radial-gradient(60vw 50vh at 10% 0,#5b2bff55,transparent),radial-gradient(50vw 50vh at 100% 30%,#00d4ff33,transparent),var(--bg) fixed}
+h1{text-transform:uppercase}
+.hero{padding:clamp(40px,9vw,110px) 0}
+section.block,.cards article{background:var(--card);border:1px solid #ffffff1f;border-radius:var(--r);padding:clamp(22px,4vw,44px);backdrop-filter:blur(14px)}` }
+};
+
+const BASE_CSS = `
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:1.02rem/1.65 var(--f);overflow-wrap:anywhere}
+a{color:var(--ac)}img{max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:calc(var(--r)*.6);display:block}
+h1,h2,h3{font-family:var(--h);line-height:1.08;letter-spacing:-.03em;margin:0 0 .5em;text-wrap:balance}
+h1{font-size:clamp(2.4rem,7vw,5.5rem)}h2{font-size:clamp(1.7rem,4vw,2.8rem)}h3{font-size:1.25rem}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:18px;align-items:center;padding:12px clamp(14px,4vw,32px);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px)}
+.top b{font-family:var(--h);white-space:nowrap}.top nav{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;margin-left:auto}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
+main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,3vw,24px) 90px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.hero{display:grid;gap:28px;align-items:center}.hero.split{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.lead{font-size:clamp(1.1rem,2.2vw,1.4rem);color:var(--mut)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.btn{display:inline-block;padding:11px 20px;border-radius:99px;border:1.5px solid currentColor;color:var(--fg);text-decoration:none;font-weight:600}
+.btn.primary{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.chips{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.chips li{padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--ac) 10%,transparent)}
+section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));grid-auto-flow:dense}
+.cards article>:last-child,section.block div>:last-child{margin-bottom:0}
+@media(max-width:620px){.cards article{grid-column:auto!important}}
+.gallery{display:grid;gap:10px;margin:16px 0;justify-items:start}.gallery.n2,.gallery.n3{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.gallery.n2 img,.gallery.n3 img{width:100%;aspect-ratio:4/3;object-fit:cover}
+blockquote{margin:16px 0;padding-left:18px;border-left:4px solid var(--ac);font-size:1.3rem}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
+footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9rem}footer a{margin:0 8px}
+.sticky{position:fixed;z-index:6;right:16px;bottom:16px;max-width:calc(100% - 32px);box-shadow:0 10px 30px #0005;background:var(--ac);color:var(--on);border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){section.block,.cards article{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 30%}@keyframes up{from{opacity:.15;transform:translateY(40px)}}}}`;
+
+function render(c, key) {
+  const t = THEMES[key], s = structure(c);
+  const sections = s.groups.map((g, n) => g.cards
+    ? `<div class="cards">${g.cards.map((x, m) => `<article id="s${n}-${m}"><h3>${linkify(x.title, x.links)}</h3>${body(x.blocks)}</article>`).join("")}</div>`
+    : g.blocks.length
+      ? `<section class="block" id="s${n}"><h2>${linkify(g.title, g.links)}</h2><div>${body(g.blocks)}</div></section>`
+      : `<section class="block plain" id="s${n}"><h2>${linkify(g.title, g.links)}</h2></section>`).join("\n");
+  // the site's own menu, or one built from its section titles
+  const menu = c.nav.length ? c.nav.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)
+    : s.groups.map((g, n) => g.title && words(g.title) < 7 ? `<a href="about:srcdoc#s${n}">${esc(g.title)}</a>` : "").filter(Boolean).slice(0, 6);
+  const intro = body(s.intro.blocks);
+  return `<!doctype html>
+<html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${t.font.replace(/ /g, "+")}&display=swap">
+<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}</style></head><body>
+<header class="top"><b>${esc(c.site.slice(0, 40))}</b><nav>${menu.join("")}</nav></header>
+<main>
+<div class="hero ${s.heroImg ? "split" : ""}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
+${s.cta ? `<div class="btns">${btn(s.cta, "primary")}</div>` : ""}${intro}</div>${s.heroImg ? `<div>${img(s.heroImg, 'fetchpriority="high"')}</div>` : ""}</div>
+${sections}
+</main>
+<footer>${c.foot.map(l => l.href ? `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<p>${esc(l.label)}</p>`).join("")}</footer>
+${s.cta ? btn(s.cta, "sticky") : ""}
+</body></html>`;
+}
+
+/* ---------- app ---------- */
+let content = null, theme = "bento", output = "";
+const say = (msg, err) => { $("status").textContent = msg; $("status").className = err ? "err" : ""; };
+const store = { get() { try { return localStorage.getItem("vani-worker") || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem("vani-worker", v); } catch {} } };
+$("worker").value = store.get();
+$("worker").onchange = () => store.set($("worker").value.trim());
+
+async function viaWorker(w, url) {
+  const r = await fetch(w + "/?url=" + encodeURIComponent(url), { signal: AbortSignal.timeout(25000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.html) throw new Error(d.error || "The Vani Worker could not read that page.");
+  return { html: d.html, url: d.finalUrl || url };
+}
+async function viaReader(url) {
+  const r = await fetch("https://r.jina.ai/" + url, { headers: { "X-Return-Format": "html" }, signal: AbortSignal.timeout(40000) });
+  if (!r.ok) throw new Error(r.status === 429 ? "The backup reader is busy. Wait a minute and try again." : "The page could not be opened (" + r.status + ").");
+  return { html: await r.text(), url };
+}
+// our Worker first; the backup reader if it fails or the page is nearly empty without JavaScript
+async function read(url) {
+  let first = null;
+  try { first = await viaWorker($("worker").value.trim().replace(/\/+$/, "") || WORKER, url); } catch {}
+  const amount = p => words(extract(p.html, p.url).blocks.map(b => b.text || b.label || "").join(" "));
+  if (first && amount(first) >= 40) return first;
+  say("Trying the backup reader…");
+  try {
+    const second = await viaReader(url);
+    return first && amount(first) >= amount(second) ? first : second;
+  } catch (e) { if (first) return first; throw e; }
+}
+
+function show() {
+  output = render(content, theme);
+  $("pv").srcdoc = output;
+  [...$("styles").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === theme));
+}
+function redesign(html, url) {
+  const c = extract(html, url);
+  if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
+  content = c; $("out").hidden = false; show();
+  const shown = new DOMParser().parseFromString(output, "text/html").body;
+  shown.querySelectorAll("*").forEach(e => e.append(" "));
+  const have = new Set((shown.textContent.toLowerCase().match(/[\p{L}\p{N}]+/gu)) || []);
+  const source = c.blocks.map(b => b.rows ? b.rows.flat().join(" ") : b.text || b.label || "").concat(c.nav.map(l => l.label), c.foot.map(l => l.label)).join(" ").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const kept = source.length ? Math.floor(100 * source.filter(w => have.has(w)).length / source.length) : 100;
+  const stat = (n, label) => `<li><b>${n}</b>${label}</li>`;
+  $("stats").innerHTML = stat(source.length, "words found") + stat(kept + "%", "of them in the new page") + stat(c.blocks.filter(b => b.type === "img").length, "images") + stat(Math.max(1, Math.round(output.length / 1024)) + " KB", "page code, no scripts");
+  say("Done. Try the three styles.");
+}
+
+async function run(job) {
+  $("go").disabled = $("goRaw").disabled = true;
+  try { await job(); }
+  catch (e) { say(e instanceof TypeError ? "Could not connect. Check the address, or paste the HTML instead." : e.message, true); }
+  $("go").disabled = $("goRaw").disabled = false;
+}
+$("f").onsubmit = e => {
+  e.preventDefault();
+  let v = $("url").value.trim();
+  if (v && !/^https?:\/\//i.test(v)) v = "https://" + v;
+  try { if (!new URL(v).hostname.includes(".")) throw 0; } catch { return say("Type a website address, like example.com", true); }
+  run(async () => { say("Reading the page…"); const p = await read(v); redesign(p.html, p.url); });
+};
+$("goRaw").onclick = () => run(async () => {
+  if (!$("raw").value.trim()) return say("Paste some HTML first.", true);
+  let base = $("url").value.trim(); if (base && !/^https?:/i.test(base)) base = "https://" + base;
+  redesign($("raw").value, base);
+});
+for (const [k, t] of Object.entries(THEMES)) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = t.name; b.dataset.k = k;
+  b.onclick = () => { theme = k; show(); }; $("styles").append(b);
+}
+const device = m => { $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
+$("mob").onclick = () => device(true); $("desk").onclick = () => device(false); device(false);
+const file = () => new Blob([output.replaceAll('href="about:srcdoc#', 'href="#')], { type: "text/html" });
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(file()); a.download = "index.html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+// full page opens inside a sandboxed frame so content from another site never runs as this app
+$("open").onclick = () => {
+  const w = window.open("", "_blank"); if (!w) return say("Allow pop-ups to open the full page.", true);
+  const f = w.document.createElement("iframe"); f.sandbox = "allow-popups"; f.srcdoc = output;
+  f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0"; w.document.title = content.title; w.document.body.append(f);
+};
+</script>
+</body>
+</html>
