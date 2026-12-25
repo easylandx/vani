@@ -524,7 +524,7 @@ function palette(bg, accent) {
   return { bg, fg, card, loud, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
 }
 
-const FONTS = { "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
+const FONTS = { "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
   "Syne": "Syne:wght@600;800", "DM Serif Display": "DM+Serif+Display", "Bricolage Grotesque": "Bricolage+Grotesque:wght@400;800", "DM Sans": "DM+Sans:wght@400;700",
   "Source Serif 4": "Source+Serif+4:wght@400;700", "Nunito Sans": "Nunito+Sans:wght@400;700" };
 const oneOf = (v, list) => list.includes(v) ? v : list[0];
@@ -593,7 +593,7 @@ function prices(text) {
   const rows = [...text.matchAll(/\s*([^€]{3,80}?)\s*(\d[\d.,]*\s?€)/g)].map(m => [clean(m[1]).replace(/^[.,;:–-]+\s*|\s*[:–-]+$/g, ""), m[2]]);
   return rows.length >= 3 ? rows.slice(0, 6) : null;
 }
-function essentials(c, design) {
+function essentials(c, design, max = 3) {
   const s = structure(c), list = units(s.groups);
   const hero = [s.heroImg, ...c.blocks.filter(b => b.type === "img")].find(photo) || null;
   const items = list.flatMap((u, i) => u.flatMap(x => x.g.cards ? x.g.cards.map(k => ({ ...k, unit: i, under: u[0].g.title || "" })) : [{ ...x.g, unit: i, under: "" }]))
@@ -606,7 +606,7 @@ function essentials(c, design) {
         .map(l => l.href).find(h => /^https?:/i.test(h || "") && !WHATSAPP.test(h) && !network(h) && !/\.(jpe?g|png|gif|webp|svg)(\?|$)/i.test(h));
       return { title: x.title, text, pic, score, order, link: found || origin(c) };
     });
-  const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score).slice(0, 3).sort((a, b) => a.order - b.order);
+  const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score).slice(0, max).sort((a, b) => a.order - b.order);
   const stats = [...new Set(c.blocks.map(b => b.text || "").filter(t => words(t) <= 8 && RESULT.test(t) && !/[€$£]/.test(t) && !/(\d[\s.-]?){7}/.test(t)))].slice(0, 3);
   const said = c.blocks.find(b => b.type === "quote") || items.filter(x => REVIEWS.test(x.title) || offers.every(o => o.title !== x.title))
     .flatMap((x, n) => REVIEWS.test(x.title) ? [{ text: x.text }] : []).find(b => words(b.text) > 6);
@@ -661,9 +661,9 @@ const STYLES = {
 .stats{border:0;padding:0;margin-top:16px;gap:16px}.stats b{flex:1 1 200px;padding:28px;font-size:clamp(2.2rem,6vw,4.2rem);color:var(--ac)}
 .bento{margin-top:16px}.tile{background:#fff}blockquote{margin-top:16px;padding:clamp(24px,5vw,56px)}.end{margin-top:16px}footer{border:0}` },
 
-  zine: { name: "Zine craft", bg: "#f6f0e2", accent: "#d6331f", head: "Permanent Marker", text: "Special Elite", css: loud => `
+  zine: { name: "Zine craft", bg: "#f6f0e2", accent: "#d6331f", head: "Archivo Black", text: "Space Grotesk", css: loud => `
 ${craft(loud)}body::after{opacity:.16}
-h1,h2{font-weight:400;letter-spacing:0;line-height:1.12}h1{font-size:clamp(2.6rem,9vw,6.8rem)}
+h1,h2{font-weight:400;letter-spacing:-.025em;line-height:1.05}h1{font-size:clamp(2.6rem,8vw,6rem)}
 img{border-radius:2px;border:10px solid #fff;box-shadow:4px 6px 0 #0002;rotate:-1.4deg}.tile:nth-child(even) img{rotate:1.6deg}
 .stats{border:0;gap:20px}.stats b{padding:14px 22px;background:${loud};color:${ink(loud)};rotate:-3deg;box-shadow:3px 4px 0 #0003}.stats b:nth-child(even){rotate:2.5deg;background:#ffe45c;color:#111}
 .tile{border:2px solid var(--fg);border-radius:4px;background:#fffdf6;box-shadow:6px 6px 0 var(--fg)}.tile:nth-child(even){rotate:.6deg}.bento{gap:28px}
@@ -686,10 +686,25 @@ img{border-radius:0}.go{border-radius:0;background:none;color:var(--ac);border:0
 blockquote{font-style:italic}.wa{border-radius:0}` }
 };
 const LOOKS = Object.keys(STYLES);
+const ONE = { bg: "#ffffff", accent: "#0b6e63", head: "Inter", text: "Inter", css: () => `
+main,footer,.in{max-width:1180px}.in{padding-block:8px}h1{font-size:clamp(2.2rem,4.2vw,3.5rem);line-height:1.04}h2{font-size:1.25rem}
+body{font-size:1rem;line-height:1.5}
+.hero{padding-block:32px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:center}.hero p{font-size:1.1rem;margin-top:14px}.hero .go{margin-top:18px}
+.hero .soc{margin-top:14px}.hero .stats{margin-top:20px;padding-block:12px;gap:8px 32px}.stats b{font-size:1.4rem}
+.big{margin:0;aspect-ratio:4/3;max-height:420px}
+.bento{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:32px}
+.tile,.tile:first-child:nth-last-child(n+2){grid-column:auto;gap:12px;padding:16px;border-radius:18px;background:#fff}
+.tile img{aspect-ratio:auto;height:115px}.tile p{margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile ul{margin-top:8px}.tile li{padding:5px 0}.tile .go{margin-top:12px;min-height:44px;padding:8px 20px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}.strip img{height:100px}
+blockquote{padding-top:32px;font-size:1.3rem;text-align:center}
+.end{margin-top:28px;padding-block:20px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}.end .go{margin:0}.end .soc{margin:0}footer{padding-block:16px 90px}
+@media(min-width:800px){.hero:has(.big){grid-template-columns:1.1fr 1fr}footer{padding-bottom:20px}}
+@media(max-width:799px){.big{aspect-ratio:4/3}}` };
 
 function focus(c, key, design) {
-  const ai = key === "ai" && design, e = essentials(c, ai ? design : null);
-  const look = STYLES[ai ? design.style : key] || STYLES.bento;
+  const ai = key === "ai" && design, one = key === "minimal", e = essentials(c, ai ? design : null, one ? 6 : 3);
+  const look = one ? ONE : STYLES[ai ? design.style : key] || STYLES.bento;
   const base = ai ? design.colors : palette(look.bg, c.color || look.accent);
   const k = ai ? { ...base, ...palette(mix(base.bg, look.bg, .7), base.loud) } : base;
   const loud = base.loud, onLoud = ink(loud);
@@ -699,6 +714,8 @@ function focus(c, key, design) {
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
   const hero = e.hero;
+  const used = new Set([hero?.src, ...e.offers.map(o => o.pic?.src)]);
+  const extra = one ? c.blocks.filter(b => b.type === "img" && photo(b) && !used.has(b.src)).slice(0, 4) : [];
   return `<!doctype html>
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">${facts4bots(c)}
@@ -732,12 +749,13 @@ ${SOC_CSS}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b>${e.action ? btn(e.action, "go small") : ""}</div></header>
 <main>
-<section class="hero"><h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${socials(c)}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
+<section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${socials(c)}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
-  const list = prices(o.text), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
-  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}${e.action ? btn({ label: e.action.label, href: /wa\.me|api\.whatsapp/i.test(e.action.href) ? e.action.href + (e.action.href.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(o.title) : e.action.href }, "go") : ""}</div></article>`;
+  const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
+  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action ? btn({ label: e.action.label, href: /wa\.me|api\.whatsapp/i.test(e.action.href) ? e.action.href + (e.action.href.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(o.title) : e.action.href }, "go") : ""}</div></article>`;
 }).join("")}</div>` : ""}
-${e.said ? `<blockquote>${esc(short(e.said.text, 220))}</blockquote>` : ""}
+${extra.length > 1 ? `<div class="strip">${extra.map(b => img(b)).join("")}</div>` : ""}
+${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
 ${go || socials(c) ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
@@ -745,43 +763,7 @@ ${e.action ? btn(e.action, "go float") : ""}
 </body></html>`;
 }
 
-function render(c, key, design) {
-  if (STYLES[key] || key === "ai") return focus(c, key, design);
-  const s = structure(c), ai = key === "ai" && design;
-  const t = THEMES[ai ? design.base : key];
-  let list = units(s.groups);
-  if (ai) list = design.order.map(i => list[i]).filter(Boolean);
-  const one = (g, n, i, heading) => g.cards
-    ? `<div class="cards${g.cards.length > 3 && (REVIEWS.test(heading) || g.cards.every(x => x.blocks.some(b => b.type === "quote"))) ? ' row" tabindex="0' : ""}">${g.cards.map((x, m) => `<article id="s${n}-${m}"${x.blocks.length ? "" : ' class="bare"'}><h3>${linkify(x.title, x.links)}</h3>${body(x.blocks)}</article>`).join("")}</div>`
-    : `<section class="block ${g.blocks.length ? "" : "plain"} ${ai && g.blocks.length ? "l-" + (design.layouts[i] || "card") : ""}" id="s${n}"><h2>${linkify(g.title, g.links)}</h2>${g.blocks.length ? `<div>${body(g.blocks)}</div>` : ""}</section>`;
-  const order = ai ? design.order : list.map((_, i) => i);
-  const sections = list.map((u, k) => u.map(x => one(x.g, x.n, order[k], u[0].g.title || "")).join("\n")).join("\n");
-  // the site's own menu, or one built from its section titles
-  const menu = c.nav.length ? c.nav.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)
-    : list.flat().map(({ g, n }) => g.title && words(g.title) < 7 ? `<a href="about:srcdoc#s${n}">${esc(g.title)}</a>` : "").filter(Boolean).slice(0, 6);
-  const intro = body(s.intro.blocks);
-  let fonts = "family=" + t.font.replace(/ /g, "+"), extra = "";
-  if (ai) {
-    const k = design.colors;
-    fonts = [...new Set([design.head, design.text])].map(f => "family=" + FONTS[f]).join("&");
-    extra = `:root{--bg:${k.bg};--fg:${k.fg};--card:${k.card};--ac:${k.ac};--on:${k.on};--mut:${k.mut};--f:'${design.text}',sans-serif;--h:'${design.head}',serif}${AI_CSS}`;
-  }
-  const hero = ai ? "h-" + design.hero + (design.hero === "split" && s.heroImg ? " split" : "") : s.heroImg ? "split" : "";
-  return `<!doctype html>
-<html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
-<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}main .cards article.bare{background:none;border:0;backdrop-filter:none;padding:8px 0;grid-column:1/-1;color:var(--fg)}${extra}h1{font-size:clamp(2.8rem,9vw,7rem)}.wa{z-index:21}${craft("var(--ac)")}${VISIT_CSS}${SOC_CSS}</style>${facts4bots(c)}</head><body>
-<header class="top"><b>${brand(c)}</b><nav>${menu.join("")}</nav>${visit(c)}</header>
-<main>
-<div class="hero ${hero}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
-${s.cta ? `<div class="btns">${btn(s.cta, "primary")}</div>` : ""}${intro}</div>${s.heroImg ? `<div>${img(s.heroImg, 'fetchpriority="high"')}</div>` : ""}</div>
-${sections}
-</main>
-<footer>${socials(c)}${c.foot.map(l => l.href ? `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<p>${esc(l.label)}</p>`).join("")}${origin(c) ? back(origin(c), esc(domain(c))) : ""}</footer>
-${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
-</body></html>`;
-}
+const render = (c, key, design) => focus(c, key, design);
 
 /* ---------- AI requests ---------- */
 const workerUrl = () => $("worker").value.trim().replace(/\/+$/, "") || WORKER;
