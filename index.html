@@ -432,8 +432,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:1.02rem/1.65 var(--f);ov
 a{color:var(--ac)}img{max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:calc(var(--r)*.6);display:block}
 h1,h2,h3{font-family:var(--h);line-height:1.08;letter-spacing:-.03em;margin:0 0 .5em;text-wrap:balance}
 h1{font-size:clamp(2.4rem,7vw,5.5rem)}h2{font-size:clamp(1.7rem,4vw,2.8rem)}h3{font-size:1.25rem}
-.top{position:sticky;top:0;z-index:5;display:flex;gap:18px;align-items:center;padding:12px clamp(14px,4vw,32px);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px)}
-.top b{font-family:var(--h);white-space:nowrap}.top nav{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;margin-left:auto}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:12px clamp(14px,4vw,32px);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px)}
+.top b{font-family:var(--h)}.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto}@media(max-width:700px){.top{position:static}}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
 main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,3vw,24px) 90px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .hero{display:grid;gap:28px;align-items:center}.hero.split{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .lead{font-size:clamp(1.1rem,2.2vw,1.4rem);color:var(--mut)}
@@ -454,11 +454,7 @@ section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom
 .logos>img:only-child,.logos>a:only-child img{width:auto;max-width:min(100%,360px);height:auto;max-height:140px}
 blockquote{margin:16px 0;padding-left:18px;border-left:4px solid var(--ac);font-size:1.3rem}
 section.block>div,.cards article,.hero>div{min-width:0}
-.row{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px}
-.logos.row>*{flex:0 0 auto;scroll-snap-align:start}
-.cards.row>article,.quotes.row>blockquote{flex:0 0 min(85%,340px);scroll-snap-align:start;animation:none}
-.quotes.row>blockquote{font-size:1.1rem;margin:0}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
+table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
 footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9rem}footer a{margin:0 8px}
 .wa{position:fixed;z-index:6;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:600;text-decoration:none;box-shadow:0 6px 20px #0003}
 .social a{display:inline-block;margin:4px 10px}
@@ -488,7 +484,7 @@ function palette(bg, accent) {
   if (!isHex(accent)) accent = "#3b5bdb";
   // mid-tone backgrounds make poor reading, so push them light or dark
   // no dark backgrounds: tint anything darker towards white
-  while (lum(bg) < .7) bg = mix(bg, "#ffffff", .3);
+  if (lum(bg) < .7) bg = "#fbfdfc";
   const fg = ink(bg), card = mix(bg, "#ffffff", fg === "#111111" ? .65 : .07);
   for (let i = 0; i < 20 && Math.min(ratio(accent, bg), ratio(accent, card)) < 4.5; i++) accent = mix(accent, fg, .1);
   return { bg, fg, card, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
@@ -510,6 +506,8 @@ function checkDesign(d, count) {
     layouts[l?.i] = v;
   }
   return { business: String(d.business || "").slice(0, 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
+    keep: (Array.isArray(d.keep) ? d.keep : []).filter(i => Number.isInteger(i) && i >= 0 && i < count).slice(0, 3),
+    headline: clean(String(d.headline || "")).slice(0, 70), action: clean(String(d.action || "")).slice(0, 28),
     head: oneOf(d.headingFont, Object.keys(FONTS)), text: oneOf(d.bodyFont, Object.keys(FONTS)), hero: oneOf(d.hero, ["split", "center", "statement"]), order, layouts };
 }
 
@@ -527,7 +525,88 @@ main .hero.h-statement{grid-template-columns:1fr}.h-statement h1{font-size:clamp
 main .hero.h-statement{text-align:center}.h-statement .btns{justify-content:center}.h-center .lead,.h-statement .lead{margin-inline:auto}
 main section.block.l-band h2::before{color:var(--on)}`;
 
+/* ---------- focus: only what gets a visitor to act ---------- */
+const RESULT = /(\+\s?\d|\d\s?\+|\d\s?%|\d[\d.,]*\s+(años|years|clientes|clients|customers|proyectos|projects|países|countries|destinos|destinations|viajeros|travell?ers))/i;
+const OFFER = /servi|product|offer|ofrec|destin|viaj|trip|tour|men[uú]|carta|preci|pric|plan|result|work|trabaj|proyect|project|how we|qué hacemos|what we/i;
+const MINOR = /cookie|priva|legal|blog|news|noticia|newsletter|suscr|subscri|follow|síguenos|contact|partner|sponsor|client|menu principal/i;
+const LEGAL = /priva|cookie|legal|terms|condicion/i;
+// whole sentences up to the limit, so nothing is cut mid-thought when it can be avoided
+function short(text, max) {
+  const t = clean(text || "");
+  if (t.length <= max) return t;
+  let out = "";
+  for (const part of t.match(/[^.!?]+[.!?]+(\s|$)/g) || []) { if ((out + part).length > max) break; out += part; }
+  return out.trim() || t.slice(0, max).replace(/\s+\S*$/, "") + "…";
+}
+function essentials(c, design) {
+  const s = structure(c), list = units(s.groups);
+  const items = list.flatMap((u, i) => u.flatMap(x => x.g.cards ? x.g.cards.map(k => ({ ...k, unit: i, under: u[0].g.title || "" })) : [{ ...x.g, unit: i, under: "" }]))
+    .map((x, order) => {
+      const text = x.blocks.filter(b => (b.type === "p" || b.type === "li") && words(b.text) > 3).map(b => b.text).join(" ");
+      const pic = x.blocks.find(b => b.type === "img" && !isLogo(b) && b.src !== s.heroImg?.src);
+      const name = x.under + " " + x.title;
+      const score = (pic ? 2 : 0) + (text ? 2 : 0) + (OFFER.test(name) ? 3 : 0) - (MINOR.test(name) ? 6 : 0) - (REVIEWS.test(name) ? 6 : 0) + (design?.keep?.includes(x.unit) ? 8 : 0);
+      return { title: x.title, text, pic, score, order };
+    });
+  const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score).slice(0, 3).sort((a, b) => a.order - b.order);
+  const stats = [...new Set(c.blocks.map(b => b.text || "").filter(t => words(t) <= 8 && RESULT.test(t) && !/[€$£]/.test(t)))].slice(0, 3);
+  const said = c.blocks.find(b => b.type === "quote") || items.filter(x => REVIEWS.test(x.title) || offers.every(o => o.title !== x.title))
+    .flatMap((x, n) => REVIEWS.test(x.title) ? [{ text: x.text }] : []).find(b => words(b.text) > 6);
+  const links = c.blocks.flatMap(b => b.type === "link" ? [b] : b.links || []).concat(c.nav, c.foot).filter(l => l.href);
+  const contact = [...new Map(links.filter(l => /^(mailto|tel):/i.test(l.href)).map(l => [l.href, { href: l.href, label: l.href.replace(/^(mailto|tel):/i, "").split("?")[0] }])).values()].slice(0, 2);
+  const legal = [...new Map(links.filter(l => LEGAL.test(l.label) && words(l.label) < 6).map(l => [l.href, l])).values()].slice(0, 4);
+  const asked = links.find(l => /contact|reserv|book|compra|shop|presupuesto|quote|cita|pide|order/i.test(l.label) && !LEGAL.test(l.label));
+  let action = c.whatsapp ? { href: c.whatsapp, label: "WhatsApp" } : asked || contact[0] || s.cta;
+  if (action && design?.action) action = { href: action.href, label: design.action };
+  return { s, offers, stats, said, contact, legal, action };
+}
+function focus(c, key, design) {
+  const ai = key === "ai" && design, e = essentials(c, ai ? design : null);
+  const k = ai ? design.colors : palette("#fbfdfc", c.color || "#00707a");
+  const head = ai ? design.head : "Bricolage Grotesque", text = ai ? design.text : "DM Sans";
+  const fonts = [...new Set([head, text])].map(f => "family=" + FONTS[f]).join("&");
+  const title = ai && design.headline ? design.headline : short(c.title, 90);
+  const lead = short(e.s.lead?.text || c.desc, 160);
+  const go = e.action ? btn(e.action, "go") : "";
+  const hero = e.s.heroImg;
+  return `<!doctype html>
+<html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
+<style>:root{--bg:${k.bg};--fg:${k.fg};--ac:${k.ac};--on:${k.on};--mut:${k.mut};--h:'${head}',sans-serif;--f:'${text}',sans-serif}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;overflow-x:clip;background:radial-gradient(90% 60% at 85% 0,color-mix(in srgb,var(--ac) 18%,transparent),transparent 70%),var(--bg);color:var(--fg);font:1.1rem/1.6 var(--f);overflow-wrap:anywhere}
+a{color:inherit}img{display:block;width:100%;object-fit:cover;border-radius:28px}
+header,main,footer{max-width:1080px;margin:0 auto;padding-inline:24px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:20px}.top nav{display:flex;flex-wrap:wrap;gap:14px;font-size:.9rem}
+h1,h2{font-family:var(--h);text-wrap:balance;margin:0}h1{font-size:clamp(2.6rem,9vw,6.5rem);line-height:.98;letter-spacing:-.045em}h2{font-size:clamp(1.7rem,4vw,2.9rem);line-height:1.08;letter-spacing:-.03em}
+.hero{padding-block:clamp(40px,9vw,110px) 0}.hero p{font-size:clamp(1.15rem,2.2vw,1.45rem);color:var(--mut);max-width:34em;margin:24px 0 0}
+.go{display:inline-block;margin-top:32px;padding:18px 32px;border-radius:99px;background:var(--ac);color:var(--on);font-weight:700;text-decoration:none;box-shadow:0 14px 34px color-mix(in srgb,var(--ac) 35%,transparent);transition:transform .2s}.go:hover{transform:translateY(-3px)}
+.big{margin-top:clamp(40px,7vw,80px);aspect-ratio:16/9}
+.stats{display:flex;flex-wrap:wrap;gap:32px 64px;justify-content:center;padding-block:clamp(56px,8vw,96px) 0;text-align:center}.stats b{font:700 clamp(1.8rem,4.5vw,3.2rem)/1.1 var(--h);color:var(--ac)}
+.offer{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px;align-items:center;padding-top:clamp(72px,11vw,140px)}
+.offer:nth-of-type(even) img{order:2}.offer img{aspect-ratio:4/3}.offer p{color:var(--mut);margin:16px 0 0}
+blockquote{margin:0;padding-top:clamp(72px,11vw,140px);font:500 clamp(1.5rem,3.4vw,2.3rem)/1.3 var(--h);text-align:center;text-wrap:balance}
+.end{margin-top:clamp(72px,11vw,140px);padding:clamp(40px,8vw,88px) 24px;border-radius:36px;text-align:center;background:color-mix(in srgb,var(--ac) 12%,var(--bg))}
+footer{padding-block:40px 110px;text-align:center;font-size:.85rem;color:var(--mut)}footer a{display:inline-block;margin:4px 10px}
+.wa{position:fixed;right:16px;bottom:16px;padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:700;text-decoration:none;box-shadow:0 6px 20px #0003}
+@media(max-width:700px){.offer:nth-of-type(even) img{order:0}.big{aspect-ratio:4/5}}
+</style></head><body>
+<header class="top"><b>${esc(c.site.slice(0, 40))}</b><nav></nav></header>
+<main>
+<section class="hero"><h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
+${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}
+${e.offers.map(o => `<section class="offer">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}</div></section>`).join("\n")}
+${e.said ? `<blockquote>${esc(short(e.said.text, 220))}</blockquote>` : ""}
+${go ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}</section>` : ""}
+</main>
+<footer>${e.contact.concat(c.social, e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
+${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+</body></html>`;
+}
+
 function render(c, key, design) {
+  if (key === "focus" || key === "ai") return focus(c, key, design);
   const s = structure(c), ai = key === "ai" && design;
   const t = THEMES[ai ? design.base : key];
   let list = units(s.groups);
@@ -805,7 +884,7 @@ async function getToken() {
 }
 
 /* ---------- app ---------- */
-let content = null, theme = "minimal", output = "";
+let content = null, theme = "focus", output = "";
 const say = (msg, err) => { $("status").textContent = msg; $("status").className = err ? "err" : ""; };
 const store = { get() { try { return localStorage.getItem("vani-worker") || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem("vani-worker", v); } catch {} } };
 $("worker").value = store.get();
@@ -841,6 +920,12 @@ function show() {
   const page = pages[+$("pages").value || 0];
   output = page ? pageHtml(page) : render(current(), theme, design);
   $("pv").srcdoc = output;
+  const c = page?.content || current();
+  const now = new DOMParser().parseFromString(output, "text/html").body;
+  now.querySelectorAll("*").forEach(e => e.append(" "));
+  const before = c.blocks.map(b => b.rows ? b.rows.flat().join(" ") : b.text || b.label || "").join(" ");
+  const stat = (n, label) => `<li><b>${n}</b>${label}</li>`;
+  $("stats").innerHTML = stat(words(before), "words on the original") + stat(words(now.textContent), "words on the new page") + stat(now.querySelectorAll("img").length, "images shown");
   $("styles").value = theme;
   const list = better && $("copy").checked ? better.changes : [];
   $("changes").hidden = !list.length;
@@ -856,7 +941,10 @@ async function direct(id) {
     const o = outline(content);
     const d = await askAI("/api/design", design ? { ...o, previous: { base: design.base, colours: design.colors.ac, note: "make it clearly different from this" } } : o);
     if (id !== job) return;
-    design = checkDesign(d, units(structure(content).groups).length); theme = "ai"; show();
+    design = checkDesign(d, units(structure(content).groups).length);
+    const source = content.title + content.desc + content.blocks.map(b => b.text || "").join(" ");
+    if ((design.headline.match(/\d+/g) || []).some(n => !source.includes(n))) design.headline = "";
+    theme = "ai"; show();
     say("AI design ready" + (design.business ? ": read as " + design.business + "." : "."));
   } catch (e) { if (id === job) say(e.message + " Keeping the current style.", true); }
   if (id === job) aiButton(design ? "AI design" : "Retry AI design", false);
@@ -873,19 +961,12 @@ function redesign(html, url) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; design = better = null; theme = "minimal"; aiButton("AI design", false); say("Ready."); const id = ++job;
+  content = c; design = better = null; theme = "focus"; aiButton("AI design", false); say("Ready."); const id = ++job;
   siteUrl = url; $("site").hidden = !url;
   if (url) pages = [{ keys: [pageKey(url)], content: c, file: "index.html" }];
   $("out").hidden = false; show();
   $("slug").value = slugify(c.site) || "my-site";
-  const shown = new DOMParser().parseFromString(output, "text/html").body;
-  shown.querySelectorAll("*").forEach(e => e.append(" "));
-  const have = new Set((shown.textContent.toLowerCase().match(/[\p{L}\p{N}]+/gu)) || []);
-  const source = c.blocks.map(b => b.rows ? b.rows.flat().join(" ") : b.text || b.label || "").concat(c.nav.map(l => l.label), c.foot.map(l => l.label)).join(" ").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
-  const kept = source.length ? Math.floor(100 * source.filter(w => have.has(w)).length / source.length) : 100;
-  const stat = (n, label) => `<li><b>${n}</b>${label}</li>`;
-  $("stats").innerHTML = stat(source.length, "words found") + stat(kept + "%", "of them kept (original text)") + stat(c.blocks.filter(b => b.type === "img").length, "images") + stat(Math.max(1, Math.round(output.length / 1024)) + " KB", "page code, no scripts");
-  if ($("copy").checked) rewrite(id);
+  direct(id).then(() => { if (id === job && $("copy").checked) return rewrite(id); });
 }
 
 async function run(job) {
@@ -906,7 +987,7 @@ $("goRaw").onclick = () => run(async () => {
   let base = $("url").value.trim(); if (base && !/^https?:/i.test(base)) base = "https://" + base;
   redesign($("raw").value, base);
 });
-for (const [k, t] of [...Object.entries(THEMES), ["ai", { name: "AI design" }]]) $("styles").add(new Option(t.name, k));
+for (const [k, name] of [["focus", "Focus"], ["ai", "AI design"], ...Object.entries(THEMES).map(([k, t]) => [k, "All content: " + t.name])]) $("styles").add(new Option(name, k));
 $("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && !design) { $("styles").value = theme; return direct(job); } theme = k; show(); };
 $("again").onclick = () => direct(job);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
