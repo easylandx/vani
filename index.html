@@ -161,7 +161,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 19.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 20.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1214,18 +1214,19 @@ async function viaReader(url) {
 function international(url) { try { const u = new URL(url); return !/\.es$/i.test(u.hostname) && !/^es\./i.test(u.hostname) && !/\/es([-_][a-z]{2})?(\/|$)/i.test(u.pathname); } catch { return false; } }
 const spanish = p => /<html[^>]*\slang\s*=\s*["']?es\b/i.test(p.html) || !international(p.url);
 // our Worker first; the backup reader if it fails or the page is nearly empty without JavaScript
-async function read(url) {
+async function read(url, live = () => true) {
+  const tell = msg => { if (live()) say(msg); };
   let first = null;
   try { first = await viaWorker($("worker").value.trim().replace(/\/+$/, "") || WORKER, url); } catch {}
   const amount = p => words(extract(p.html, p.url).blocks.map(b => b.text || b.label || "").join(" "));
   /* a .com that answers in Spanish has usually sent us to its Spain version: the backup reader visits from outside Spain */
   if (first && amount(first) >= 40) {
     if (!(international(url) && spanish(first))) return first;
-    say("Looking for the international version…");
+    tell("Looking for the international version…");
     try { const other = await viaReader(url); if (!spanish(other) && amount(other) >= 40) return other; } catch {}
     return first;
   }
-  say("Trying the backup reader…");
+  tell("Trying the backup reader…");
   try {
     const second = await viaReader(url);
     return first && amount(first) >= amount(second) ? first : second;
@@ -1299,17 +1300,18 @@ function redesign(html, url, kept) {
 }
 
 async function run(job) {
+  const mine = ++pick, live = () => mine === pick; /* a newer pick makes this one stale */
   $("go").disabled = $("goRaw").disabled = true;
-  try { await job(); }
-  catch (e) { say(e instanceof TypeError ? "Could not connect. Check the address, or paste the HTML instead." : e.message, true); }
-  $("go").disabled = $("goRaw").disabled = false;
+  try { await job(live); }
+  catch (e) { if (live()) say(e instanceof TypeError ? "Could not connect. Check the address, or paste the HTML instead." : e.message, true); }
+  if (live()) $("go").disabled = $("goRaw").disabled = false;
 }
 $("f").onsubmit = e => {
   e.preventDefault();
   let v = $("url").value.trim();
   if (v && !/^https?:\/\//i.test(v)) v = "https://" + v;
   try { if (!new URL(v).hostname.includes(".")) throw 0; } catch { return say("Type a website address, like example.com", true); }
-  run(async () => { say("Reading the page…"); const p = await read(v); redesign(p.html, p.url); });
+  run(async live => { say("Reading the page…"); const p = await read(v, live); if (live()) redesign(p.html, p.url); });
 };
 $("goRaw").onclick = () => run(async () => {
   if (!$("raw").value.trim()) return say("Paste some HTML first.", true);
@@ -1434,7 +1436,8 @@ function syncHist() {
 }
 const openList = open => { $("hist").hidden = !open; $("histB").setAttribute("aria-expanded", open); if (open) syncHist(); };
 async function openPast(n) {
-  const p = past[n]; if (!p || $("go").disabled) return;
+  const p = past[n]; if (!p) return;
+  $("go").disabled = $("goRaw").disabled = false; /* leaving a slow page behind */
   const mine = ++pick; ++job; /* drops any AI answer still on its way for the page before */
   viewing = p.url; $("url").value = p.url; $("copy").checked = false; openList(false); syncHist();
   const html = await pageStore("readonly", s => s.get(p.url));
@@ -1442,14 +1445,16 @@ async function openPast(n) {
   const kept = { theme: p.theme, design: p.design };
   if (html) { try { redesign(html, p.url, kept); } catch (e) { $("out").hidden = true; say(e.message, true); } return; }
   $("out").hidden = true; /* so the site before is not taken for this one */
-  run(async () => {
-    say("Reading the page…"); const r = await read(p.url); if (mine !== pick) return;
+  say("Reading the page…");
+  try {
+    const r = await read(p.url, () => mine === pick);
+    if (mine !== pick) { pageStore("readwrite", s => s.put(r.html, p.url)); return; } /* skipped, but kept for coming back */
     if (r.url !== p.url) { /* the site moved us: keep one entry, under the address it ended at */
       if (past.some(x => x.url === r.url)) past.splice(past.indexOf(p), 1); else p.url = r.url;
       viewing = r.url;
     }
     remember(r.url, r.html); redesign(r.html, r.url, kept);
-  });
+  } catch (e) { if (mine === pick) say(e.message, true); }
 }
 /* any text in, web addresses out: emails and file names are left aside */
 function findSites(text) {
@@ -1463,7 +1468,6 @@ function findSites(text) {
   return [...sites];
 }
 $("addList").onclick = () => {
-  if ($("go").disabled) return;
   const sites = findSites($("list").value);
   if (!sites.length) return say("No web addresses found in that text.", true);
   const known = k => past.find(p => shortUrl(p.url).toLowerCase() === k);
@@ -1509,7 +1513,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 19.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 19.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 20.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 20.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
