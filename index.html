@@ -525,7 +525,7 @@ function palette(bg, accent) {
   return { bg, fg, card, loud, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
 }
 
-const FONTS = { "Anybody": "Anybody:wdth,wght@50..150,300..900", "Sora": "Sora:wght@400;600;800", "Pixelify Sans": "Pixelify+Sans:wght@400;700", "Manrope": "Manrope:wght@400;700;800", "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
+const FONTS = { "Anybody": "Anybody:wdth,wght@50..150,300..900", "Sora": "Sora:wght@400;600;800", "Pixelify Sans": "Pixelify+Sans:wght@400;700", "Manrope": "Manrope:wght@400;700;800", "Inter Tight": "Inter+Tight:wght@400;700", "Caveat": "Caveat:wght@500;700", "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
   "Syne": "Syne:wght@600;800", "DM Serif Display": "DM+Serif+Display", "Bricolage Grotesque": "Bricolage+Grotesque:wght@400;800", "DM Sans": "DM+Sans:wght@400;700",
   "Source Serif 4": "Source+Serif+4:wght@400;700", "Nunito Sans": "Nunito+Sans:wght@400;700" };
 const oneOf = (v, list) => list.includes(v) ? v : list[0];
@@ -737,7 +737,37 @@ h1,h2{font-weight:400}h1{font-size:clamp(2.8rem,8vw,6rem);line-height:1.02}
   playful: { name: "Playful physics", bg: "#f3f6ff", accent: "#e0246a", head: "Bricolage Grotesque", text: "DM Sans", css: () => `
 h1{font-size:clamp(2.8rem,9vw,7rem)}
 .bento{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:20px;padding:12px 4px 24px}.tile,.tile:first-child:nth-last-child(n+2){flex:0 0 min(85%,400px);scroll-snap-align:start;background:#fff}
-@media(prefers-reduced-motion:no-preference){.go,.soc a,.wa,.tile{transition:transform .5s cubic-bezier(.34,1.8,.5,1)}.go:hover,.soc a:hover,.wa:hover{transform:scale(1.08) rotate(-1.5deg)}.go:active{transform:scale(.94)}.tile:hover{transform:translateY(-8px) rotate(.6deg)}}` }
+@media(prefers-reduced-motion:no-preference){.go,.soc a,.wa,.tile{transition:transform .5s cubic-bezier(.34,1.8,.5,1)}.go:hover,.soc a:hover,.wa:hover{transform:scale(1.08) rotate(-1.5deg)}.go:active{transform:scale(.94)}.tile:hover{transform:translateY(-8px) rotate(.6deg)}}` },
+  swiss: { name: "Swiss grid", bg: "#ffffff", accent: "#d81e05", head: "Inter Tight", text: "Inter Tight", css: loud => `
+body{background:repeating-linear-gradient(90deg,#0000 0 calc(100%/6 - 1px),#0000000f calc(100%/6 - 1px) calc(100%/6))}
+h1{font-size:clamp(3rem,10vw,7.5rem);letter-spacing:-.045em;text-wrap:initial}h1,h2{font-weight:700}
+img{border-radius:0}.go{border-radius:0}.bento{counter-reset:n;gap:0;border-top:2px solid var(--fg)}
+.tile,.tile:first-child:nth-last-child(n+2){border:0;border-bottom:1px solid var(--fg);border-radius:0;background:var(--bg);box-shadow:none}
+.tile::before{counter-increment:n;content:counter(n,decimal-leading-zero);font:700 3.5rem/1 var(--h);color:${loud};grid-column:1/-1}
+.stats{border-block:2px solid var(--fg)}.end{text-align:left;border-top:8px solid ${loud}}` },
+
+  collage: { name: "Scrapbook collage", bg: "#efe6d4", accent: "#c2255c", head: "Syne", text: "DM Sans", css: loud => `
+h1{font-size:clamp(2.6rem,8vw,6rem);rotate:-1.5deg}.hero p{font-family:Caveat,cursive;font-size:1.9rem;line-height:1.25}
+img{border:10px solid #fff;border-radius:2px;box-shadow:3px 6px 16px #0003;rotate:-2deg}
+.bento{gap:28px}.tile,.tile:first-child:nth-last-child(n+2){position:relative;border:0;border-radius:3px;background:#fff27a;box-shadow:4px 8px 18px #0002;rotate:-1.2deg}
+.tile:nth-child(3n+2){background:#bfe8ff;rotate:1.4deg}.tile:nth-child(3n){background:#ffd0e0;rotate:-.6deg}.tile p{color:#222}
+.tile::after{content:"";position:absolute;top:-12px;left:36%;width:110px;height:26px;background:#ffffffa8;box-shadow:0 1px 3px #0002;rotate:-4deg}
+.stats{border:0}.stats b{padding:8px 16px;background:#fff;rotate:2deg;box-shadow:3px 4px 0 ${loud}}blockquote{font-family:Caveat,cursive;font-size:2.4rem;rotate:-1deg}` },
+
+  duotone: { name: "Duotone colour blocks", bg: "#f4f1ff", accent: "#2a14a8", head: "Anybody", text: "DM Sans", css: () => `
+h1,h2{font-weight:900}h1{font-size:clamp(2.8rem,9vw,7rem)}
+.hero,.end{background:#2a14a8;color:#fff;box-shadow:0 0 0 100vmax #2a14a8;clip-path:inset(0 -100vmax)}.hero{padding-bottom:64px}.hero p{color:#ddd8ff}
+.hero .go,.end .go{background:#fff;color:#2a14a8}.end{border:0}
+img{filter:grayscale(1) contrast(1.15);mix-blend-mode:screen;border-radius:0}
+.tile,.tile:first-child:nth-last-child(n+2){background:#2a14a8;color:#fff;border-radius:0;border:0;box-shadow:none}.tile:nth-child(even){background:#fff;color:#2a14a8}
+.tile p,.tile .more,.tile li b{color:inherit}.tile:nth-child(even) img{mix-blend-mode:multiply}` },
+
+  eco: { name: "Low-tech eco", system: true, bg: "#f7f7f0", accent: "#1f6b35", head: "system-ui", text: "system-ui", css: () => `
+:root{--h:system-ui,sans-serif;--f:system-ui,sans-serif}
+h1{font-size:clamp(2.2rem,5vw,3.6rem);letter-spacing:-.02em;line-height:1.1}.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+img{border-radius:0;filter:grayscale(1)}.go{border-radius:4px;transition:none}
+.bento{display:block}.tile,.tile:first-child:nth-last-child(n+2){border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;margin-bottom:0}
+main,footer,.in{max-width:760px}` }
 };
 const LOOKS = Object.keys(STYLES);
 const ONE = { bg: "#ffffff", accent: "#0b6e63", head: "Inter", text: "Inter", css: () => `
@@ -764,7 +794,7 @@ function focus(c, key, design) {
   if (look.dark) Object.assign(k, { bg: look.bg, fg: "#eef0f6", mut: "#b4b9c9", ac: mix(base.loud, "#ffffff", .45) });
   const loud = base.loud, onLoud = ink(loud);
   const { head, text } = look;
-  const fonts = [...new Set([head, text])].map(f => "family=" + (f === "Bricolage Grotesque" ? "Bricolage+Grotesque:opsz,wght@12..96,400..800" : FONTS[f])).join("&");
+  const fonts = [...new Set([head, text, ...(look === STYLES.collage ? ["Caveat"] : [])])].map(f => "family=" + (f === "Bricolage Grotesque" ? "Bricolage+Grotesque:opsz,wght@12..96,400..800" : FONTS[f])).join("&");
   const title = ai && design.headline ? design.headline : short(c.title, 90);
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
@@ -780,7 +810,7 @@ function focus(c, key, design) {
   return `<!doctype html>
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">${facts4bots(c)}
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
+${look.system ? "" : `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">`}
 <style>:root{--bg:${k.bg};--fg:${k.fg};--ac:${k.ac};--mut:${k.mut};--line:color-mix(in srgb,${k.fg} 13%,transparent);--h:'${head}',sans-serif;--f:'${text}',sans-serif}
 *{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
 body{margin:0;overflow-x:clip;background:var(--bg);color:var(--fg);font:1.1rem/1.6 var(--f);overflow-wrap:anywhere}
