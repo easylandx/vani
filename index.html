@@ -8,6 +8,12 @@
 <link rel="canonical" href="https://easylandx.github.io/vani/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0d0b14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:image" content="https://easylandx.github.io/vani/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Vani: paste a URL, get a new website">
 <meta property="og:description" content="Paste any web page and get the same content in a completely new design.">
@@ -63,7 +69,7 @@ iframe.mobile{width:390px;max-width:100%}
 <section id="out" hidden>
   <ul id="stats"></ul>
   <div class="row" id="bar">
-    <div class="row" id="styles"></div>
+    <label class="row">Design <select id="styles"></select></label>
     <div class="row">
       <button type="button" id="again">Try another design</button><button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
       <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button>
@@ -86,7 +92,7 @@ iframe.mobile{width:390px;max-width:100%}
   </details>
   <div id="stage"><iframe id="pv" sandbox="allow-popups" title="Redesigned website preview"></iframe></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI to design it.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -148,6 +154,35 @@ function backgrounds(doc) {
   return found;
 }
 
+const NETWORKS = [["Instagram", /(^|\.)instagram\.com$/], ["Facebook", /(^|\.)facebook\.com$/], ["TikTok", /(^|\.)tiktok\.com$/],
+  ["YouTube", /(^|\.)youtube\.com$/], ["LinkedIn", /(^|\.)linkedin\.com$/], ["X", /(^|\.)(x|twitter)\.com$/], ["Pinterest", /(^|\.)pinterest\.[a-z.]+$/], ["Telegram", /^t\.me$/]];
+function network(href) {
+  try {
+    const u = new URL(href);
+    // share buttons and single posts or videos are not the business's profile
+    if (u.pathname === "/" || /share|intent|\/(watch|embed|p|reel|status|posts|shorts|pin\/create)\b/i.test(u.pathname)) return "";
+    return NETWORKS.find(([, host]) => host.test(u.hostname))?.[0] || "";
+  } catch { return ""; }
+}
+const WHATSAPP = /^https?:\/\/(wa\.me|wa\.link|(api|web|chat)\.whatsapp\.com)\//i;
+function contacts(doc, base) {
+  const social = new Map();
+  let whatsapp = "";
+  doc.querySelectorAll("a[href]").forEach(a => {
+    const raw = a.getAttribute("href");
+    const phone = /^whatsapp:.*?phone=\+?(\d+)/i.exec(raw)?.[1];
+    const href = phone ? "https://wa.me/" + phone : safeUrl(raw, base);
+    if (WHATSAPP.test(href)) whatsapp ||= href;
+    const name = network(href);
+    if (name && !social.has(name)) social.set(name, { label: name, href });
+  });
+  // chat plugins that keep the number in their settings instead of a link
+  const set = doc.querySelector(".joinchat[data-settings]")?.getAttribute("data-settings");
+  const number = /"telephone"\s*:\s*"\+?(\d{6,})"/.exec(set || "")?.[1];
+  if (!whatsapp && number) whatsapp = "https://wa.me/" + number;
+  return { social: [...social.values()], whatsapp };
+}
+
 function extract(html, pageUrl) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const base = safeUrl(doc.querySelector("base[href]")?.getAttribute("href"), pageUrl) || pageUrl;
@@ -155,6 +190,7 @@ function extract(html, pageUrl) {
   const blocks = [], nav = [], foot = [], seenImg = new Set();
   let text = "", links = [];
   const lang = doc.documentElement.lang || "en";
+  const { social, whatsapp } = contacts(doc, base);
   doc.body.querySelectorAll(JUNK).forEach(e => e.remove());
   const bg = backgrounds(doc);
 
@@ -261,8 +297,12 @@ function extract(html, pageUrl) {
   const uniq = a => [...new Map(a.map(l => [l.label + l.href, l])).values()];
   const hero = safeUrl(meta("og:image"), base);
   const color = /^#[0-9a-f]{6}$/i.test(meta("theme-color")) ? meta("theme-color") : "";
-  return { title, h1, desc: meta("description") || meta("og:description"), lang: doc.documentElement.lang || "en",
-    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks, nav: uniq(nav), foot: uniq(foot), hero, color, base };
+  // bare "Instagram" style buttons move to the footer row, so they are not listed twice
+  const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
+  const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
+  const keep = blocks.filter(b => !(b.type === "link" && (repeated(b) || share(b.href))));
+  return { social, whatsapp, title, h1, desc: meta("description") || meta("og:description"), lang: doc.documentElement.lang || "en",
+    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l)), foot: uniq(foot).filter(l => !repeated(l)), hero, color, base };
 }
 
 /* ---------- 2. restructure into sections ---------- */
@@ -342,7 +382,24 @@ function body(blocks) {
   return out;
 }
 
+const MINIMAL = `
+body{font-size:1.05rem}h1,h2,h3{letter-spacing:-.02em;font-weight:600}
+h1{font-size:clamp(2.2rem,6vw,3.8rem)}h2{font-size:clamp(1.4rem,3vw,2rem)}h3{font-size:1.1rem}
+main{max-width:920px;gap:0;padding-inline:24px}
+.hero{padding:clamp(48px,10vw,112px) 0}
+section.block{padding:clamp(40px,7vw,72px) 0;border-top:1px solid var(--line)}
+main section.block.plain{padding:clamp(40px,7vw,72px) 0 0}
+.cards{gap:40px;padding:24px 0 48px}
+.top{border-bottom:1px solid var(--line)}
+.btn{border:1px solid var(--line);border-radius:6px;font-weight:500}
+.chips{gap:0 24px}.chips li{padding:10px 0;background:none;border-radius:0;border-bottom:1px solid var(--line)}
+blockquote{border-left-width:1px;font-size:1.15rem}
+img{border-radius:6px}
+section.block,.cards article{animation:none!important}`;
+
 const THEMES = {
+  minimal: { name: "Minimal", font: "Inter:wght@400;500;600", css: `:root{--bg:#fff;--fg:#111;--card:transparent;--mut:#666;--ac:#111;--on:#fff;--line:#e8e8e8;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:10px}${MINIMAL}` },
+  dark: { name: "Minimal dark", font: "Inter:wght@400;500;600", css: `:root{--bg:#101010;--fg:#ededed;--card:transparent;--mut:#a0a0a0;--ac:#ededed;--on:#101010;--line:#2a2a2a;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:10px}${MINIMAL}` },
   bento: { name: "Bento", font: "Inter:wght@400;600;800", css: `
 :root{--bg:#f3f2ee;--fg:#141414;--card:#fff;--mut:#55554f;--ac:#5b3df5;--on:#fff;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:28px}
 .hero{background:var(--card);border-radius:var(--r);padding:clamp(24px,5vw,64px)}
@@ -403,7 +460,8 @@ section.block>div,.cards article,.hero>div{min-width:0}
 .quotes.row>blockquote{font-size:1.1rem;margin:0}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
 footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9rem}footer a{margin:0 8px}
-.sticky{position:fixed;z-index:6;right:16px;bottom:16px;max-width:calc(100% - 32px);box-shadow:0 10px 30px #0005;background:var(--ac);color:var(--on);border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa{position:fixed;z-index:6;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:600;text-decoration:none;box-shadow:0 6px 20px #0003}
+.social a{display:inline-block;margin:4px 10px}
 @supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){section.block,.cards article{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 30%}@keyframes up{from{opacity:.15;transform:translateY(40px)}}}}`;
 
 // a heading and the card grids after it move together, so reordering never splits them
@@ -500,8 +558,8 @@ function render(c, key, design) {
 ${s.cta ? `<div class="btns">${btn(s.cta, "primary")}</div>` : ""}${intro}</div>${s.heroImg ? `<div>${img(s.heroImg, 'fetchpriority="high"')}</div>` : ""}</div>
 ${sections}
 </main>
-<footer>${c.foot.map(l => l.href ? `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<p>${esc(l.label)}</p>`).join("")}</footer>
-${s.cta ? btn(s.cta, "sticky") : ""}
+<footer>${c.social.length ? `<p class="social">${c.social.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${l.label}</a>`).join("")}</p>` : ""}${c.foot.map(l => l.href ? `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<p>${esc(l.label)}</p>`).join("")}</footer>
+${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
 </body></html>`;
 }
 
@@ -746,7 +804,7 @@ async function getToken() {
 }
 
 /* ---------- app ---------- */
-let content = null, theme = "bento", output = "";
+let content = null, theme = "minimal", output = "";
 const say = (msg, err) => { $("status").textContent = msg; $("status").className = err ? "err" : ""; };
 const store = { get() { try { return localStorage.getItem("vani-worker") || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem("vani-worker", v); } catch {} } };
 $("worker").value = store.get();
@@ -782,24 +840,24 @@ function show() {
   const page = pages[+$("pages").value || 0];
   output = page ? pageHtml(page) : render(current(), theme, design);
   $("pv").srcdoc = output;
-  [...$("styles").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === theme));
+  $("styles").value = theme;
   const list = better && $("copy").checked ? better.changes : [];
   $("changes").hidden = !list.length;
   $("changesN").textContent = list.length + " paragraphs rewritten. Check them before publishing.";
   $("changesL").innerHTML = list.map(x => `<li><del>${esc(x.before)}</del><ins>${esc(x.after)}</ins></li>`).join("");
 }
 function aiButton(label, busy) {
-  const b = $("styles").querySelector('[data-k="ai"]'); b.textContent = label; b.disabled = busy; $("again").disabled = busy;
+  const b = $("styles").querySelector('[value="ai"]'); b.textContent = label; b.disabled = busy; $("again").disabled = busy;
 }
 async function direct(id) {
-  aiButton("AI is designing…", true); say("The AI is designing your page. The basic styles work meanwhile.");
+  aiButton("AI is designing…", true); say("The AI is designing your page. The other styles work meanwhile.");
   try {
     const o = outline(content);
     const d = await askAI("/api/design", design ? { ...o, previous: { base: design.base, colours: design.colors.ac, note: "make it clearly different from this" } } : o);
     if (id !== job) return;
     design = checkDesign(d, units(structure(content).groups).length); theme = "ai"; show();
     say("AI design ready" + (design.business ? ": read as " + design.business + "." : "."));
-  } catch (e) { if (id === job) say(e.message + " Showing a basic style.", true); }
+  } catch (e) { if (id === job) say(e.message + " Keeping the current style.", true); }
   if (id === job) aiButton(design ? "AI design" : "Retry AI design", false);
 }
 async function rewrite(id) {
@@ -814,7 +872,7 @@ function redesign(html, url) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; design = better = null; theme = "bento"; const id = ++job;
+  content = c; design = better = null; theme = "minimal"; aiButton("AI design", false); say("Ready."); const id = ++job;
   siteUrl = url; $("site").hidden = !url;
   if (url) pages = [{ keys: [pageKey(url)], content: c, file: "index.html" }];
   $("out").hidden = false; show();
@@ -826,7 +884,7 @@ function redesign(html, url) {
   const kept = source.length ? Math.floor(100 * source.filter(w => have.has(w)).length / source.length) : 100;
   const stat = (n, label) => `<li><b>${n}</b>${label}</li>`;
   $("stats").innerHTML = stat(source.length, "words found") + stat(kept + "%", "of them kept (original text)") + stat(c.blocks.filter(b => b.type === "img").length, "images") + stat(Math.max(1, Math.round(output.length / 1024)) + " KB", "page code, no scripts");
-  direct(id).then(() => { if (id === job && $("copy").checked) return rewrite(id); });
+  if ($("copy").checked) rewrite(id);
 }
 
 async function run(job) {
@@ -847,10 +905,8 @@ $("goRaw").onclick = () => run(async () => {
   let base = $("url").value.trim(); if (base && !/^https?:/i.test(base)) base = "https://" + base;
   redesign($("raw").value, base);
 });
-for (const [k, t] of [["ai", { name: "AI design" }], ...Object.entries(THEMES)]) {
-  const b = document.createElement("button"); b.type = "button"; b.textContent = t.name; b.dataset.k = k;
-  b.onclick = () => { if (k === "ai" && !design) return direct(job); theme = k; show(); }; $("styles").append(b);
-}
+for (const [k, t] of [...Object.entries(THEMES), ["ai", { name: "AI design" }]]) $("styles").add(new Option(t.name, k));
+$("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && !design) { $("styles").value = theme; return direct(job); } theme = k; show(); };
 $("again").onclick = () => direct(job);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 const device = m => { $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
@@ -867,6 +923,7 @@ $("open").onclick = () => {
   const f = w.document.createElement("iframe"); f.sandbox = "allow-popups"; f.srcdoc = output;
   f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0"; w.document.title = content.title; w.document.body.append(f);
 };
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>
