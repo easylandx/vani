@@ -524,7 +524,7 @@ function palette(bg, accent) {
   return { bg, fg, card, loud, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
 }
 
-const FONTS = { "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
+const FONTS = { "Anybody": "Anybody:wdth,wght@50..150,300..900", "Sora": "Sora:wght@400;600;800", "Pixelify Sans": "Pixelify+Sans:wght@400;700", "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
   "Syne": "Syne:wght@600;800", "DM Serif Display": "DM+Serif+Display", "Bricolage Grotesque": "Bricolage+Grotesque:wght@400;800", "DM Sans": "DM+Sans:wght@400;700",
   "Source Serif 4": "Source+Serif+4:wght@400;700", "Nunito Sans": "Nunito+Sans:wght@400;700" };
 const oneOf = (v, list) => list.includes(v) ? v : list[0];
@@ -683,7 +683,39 @@ h1,h2,blockquote{font-weight:400}h1{font-size:clamp(3rem,11vw,9rem);letter-spaci
 img{border-radius:0}.go{border-radius:0;background:none;color:var(--ac);border:0;border-bottom:2px solid var(--ac);padding-inline:0}
 .stats b{font-weight:400}
 .bento{display:block}.tile{border:0;border-top:1px solid var(--line);border-radius:0;background:none!important;box-shadow:none;padding:clamp(32px,6vw,72px) 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 64px}
-blockquote{font-style:italic}.wa{border-radius:0}` }
+blockquote{font-style:italic}.wa{border-radius:0}` },
+  kinetic: { name: "Kinetic typography", ticker: true, bg: "#f7f5ff", accent: "#5b2cff", head: "Anybody", text: "DM Sans", css: loud => `
+h1,h2{font-stretch:125%;text-transform:none}h1{font-weight:900;font-size:clamp(3rem,10vw,7.5rem)}
+.ticker{overflow:hidden;margin-top:40px;padding-block:14px;background:${loud};color:${ink(loud)};font:800 clamp(1.4rem,3vw,2.2rem) var(--h);white-space:nowrap}
+.ticker div{display:inline-flex}.ticker span{padding-right:48px}
+@media(prefers-reduced-motion:no-preference){.ticker div{animation:run 30s linear infinite}@keyframes run{to{transform:translateX(-50%)}}
+@supports (animation-timeline:view()){h2{animation:stretch linear both;animation-timeline:view();animation-range:entry 0% cover 40%}@keyframes stretch{from{font-stretch:60%;font-weight:300}to{font-stretch:125%;font-weight:800}}}}` },
+
+  brutal: { name: "Neo-brutalism", bg: "#fff6d6", accent: "#2b3bff", head: "Space Grotesk", text: "Space Grotesk", css: loud => `
+.hero{margin-top:8px}h1{letter-spacing:-.04em}
+img{border:4px solid #000;border-radius:0;box-shadow:8px 8px 0 #000}
+.tile,.tile:first-child:nth-last-child(n+2),blockquote,.stats b{border:4px solid #000;border-radius:0;box-shadow:8px 8px 0 #000;background:#fff}
+.tile:nth-child(3n+2){background:#c8ff4d}.tile:nth-child(3n){background:#ffb3e6}.tile p{color:#111}.tile .more{color:#000}.bento{gap:28px}
+.stats{border:0;gap:20px}.stats b{padding:12px 20px}blockquote{margin-top:64px;padding:32px}
+.go{border:4px solid #000;border-radius:0;box-shadow:6px 6px 0 #000}.go:hover{translate:3px 3px;box-shadow:3px 3px 0 #000}
+.top,.end{border-bottom:4px solid #000}.end{border-top:4px solid #000}` },
+
+  scrolly: { name: "Scrollytelling and depth", bg: "#eef1f8", accent: "#1746d1", head: "Sora", text: "Sora", css: () => `
+h1{font-size:clamp(2.6rem,8vw,6rem)}.bento{display:block}
+.tile,.tile:first-child:nth-last-child(n+2){margin-bottom:32px;background:#fff;box-shadow:0 -12px 40px #14215a1f}
+@media(min-width:800px) and (min-height:700px){.tile{position:sticky;top:96px;min-height:420px}.tile:nth-child(2){top:112px}.tile:nth-child(3){top:128px}.tile.wide img{max-height:55vh}}
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.big{animation:depth linear both;animation-timeline:view();animation-range:cover}@keyframes depth{from{translate:0 40px;scale:.92}50%{translate:0 0;scale:1}}
+.hero h1{animation:away linear both;animation-timeline:scroll();animation-range:0 600px}@keyframes away{to{translate:0 60px}}}}` },
+
+  retro: { name: "Retro web Y2K", bg: "#d9eef5", accent: "#7a1fa2", head: "Pixelify Sans", text: "DM Sans", css: () => `
+body::after{content:"";position:fixed;inset:0;z-index:20;pointer-events:none;background:repeating-linear-gradient(#0000 0 3px,#00204010 3px 4px)}
+h1,h2{letter-spacing:0;line-height:1.1}h1{font-size:clamp(2.8rem,9vw,6.5rem)}
+.hero,.tile,.tile:first-child:nth-last-child(n+2),blockquote,.end{border:3px solid;border-color:#fff #555 #555 #fff;border-radius:0;background:#ece9e2;box-shadow:4px 4px 0 #0003}
+.hero{margin-top:24px;padding:24px}.tile{padding-top:0}
+.tile::before{content:"\\25A0  \\25A2  \\2715";grid-column:1/-1;margin:0 calc(-1 * clamp(20px,3vw,36px));padding:4px 10px;text-align:right;color:#fff;background:linear-gradient(90deg,#10207a,#3aa0e8);font:.85rem sans-serif}
+.bento,blockquote,.end{margin-top:24px}blockquote{padding:32px}img{border-radius:0}
+.go{border-radius:0;border:3px solid;border-color:#fff #333 #333 #fff}.go:active{border-color:#333 #fff #fff #333}
+.stats b{font-weight:400}` }
 };
 const LOOKS = Object.keys(STYLES);
 const ONE = { bg: "#ffffff", accent: "#0b6e63", head: "Inter", text: "Inter", css: () => `
@@ -754,6 +786,7 @@ ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;a
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
 <section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
+${look.ticker ? `<div class="ticker" aria-hidden="true"><div>${[1, 2].map(() => `<span>${esc((e.offers.length ? e.offers.map(o => short(o.title, 40)) : [short(c.site, 40)]).join(" \u2726 "))} \u2726</span>`).join("")}</div></div>` : ""}
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
   return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li>${e.action ? goes(pay(name), `<span>${esc(name)}</span><b>${esc(v)}</b>`, "row") : `<span>${esc(name)}</span><b>${esc(v)}</b>`}</li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action && (list || PRICE.test(o.title + " " + o.text)) ? goes(pay(o.title), e.action.label, "more") : o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
