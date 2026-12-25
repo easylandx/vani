@@ -539,9 +539,9 @@ function checkDesign(d, count) {
     if (v === "band" && ++bands > 2) v = "card";
     layouts[l?.i] = v;
   }
-  return { business: String(d.business || "").slice(0, 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
+  return { business: short(String(d.business || ""), 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
     style: LOOKS.includes(d.style) ? d.style : "", keep: (Array.isArray(d.keep) ? d.keep : []).filter(i => Number.isInteger(i) && i >= 0 && i < count).slice(0, 3),
-    headline: clean(String(d.headline || "")).slice(0, 70), action: clean(String(d.action || "")).slice(0, 28),
+    headline: short(String(d.headline || ""), 70), action: [clean(String(d.action || ""))].find(t => t.length <= 28) || "",
     head: oneOf(d.headingFont, Object.keys(FONTS)), text: oneOf(d.bodyFont, Object.keys(FONTS)), hero: oneOf(d.hero, ["split", "center", "statement"]), order, layouts };
 }
 
@@ -646,7 +646,7 @@ const facts4bots = c => `<script type="application/ld+json">${JSON.stringify({ "
 // links back to the site being redesigned; data-original keeps them pointing there in downloads
 const origin = c => /^https?:/i.test(c.base || "") ? c.base : "";
 const back = (href, html, cls = "") => `<a ${cls ? `class="${cls}" ` : ""}data-original href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
-const brand = c => origin(c) ? back(origin(c), esc(c.site.slice(0, 40)), "brand") : esc(c.site.slice(0, 40));
+const brand = c => origin(c) ? back(origin(c), esc(short(c.site, 70)), "brand") : esc(short(c.site, 70));
 const domain = c => origin(c) ? new URL(origin(c)).hostname.replace(/^www\./, "") : "";
 const VISIT = { es: "Web original", ca: "Web original", fr: "Site original", de: "Originalseite", it: "Sito originale", pt: "Site original", en: "Original website" };
 const visit = c => origin(c) ? back(origin(c), (VISIT[c.lang.slice(0, 2).toLowerCase()] || VISIT.en) + " ↗", "visit") : "";
@@ -760,7 +760,7 @@ ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
 }).join("")}</div>` : ""}
 ${extra.length > 1 ? `<div class="strip">${extra.map(b => img(b)).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
-${go || socials(c) ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}${socials(c)}</section>` : ""}
+${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
 ${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : ""}
