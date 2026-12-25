@@ -767,7 +767,35 @@ img{filter:grayscale(1) contrast(1.15);mix-blend-mode:screen;border-radius:0}
 h1{font-size:clamp(2.2rem,5vw,3.6rem);letter-spacing:-.02em;line-height:1.1}.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
 img{border-radius:0;filter:grayscale(1)}.go{border-radius:4px;transition:none}
 .bento{display:block}.tile,.tile:first-child:nth-last-child(n+2){border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;margin-bottom:0}
-main,footer,.in{max-width:760px}` }
+main,footer,.in{max-width:760px}` },
+  zero: { name: "Zero-UI", bg: "#fbfbfb", accent: "#111111", head: "Manrope", text: "Manrope", css: () => `
+.top nav{display:none}.top{border:0}.hero{min-height:88vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}h1{font-size:clamp(2.4rem,6vw,4.5rem)}
+.bento{display:block;max-width:720px}.tile,.tile:first-child:nth-last-child(n+2){border:0;border-radius:0;background:none;box-shadow:none;text-align:center;padding-block:32px}
+@media(hover:hover){.tile>div>:not(h2),.tile>img{opacity:.0;transition:opacity .4s}.tile:hover *,.tile:focus-within *{opacity:1}}.end{border:0}` },
+
+  ambient: { name: "Ambient reactive", ambient: true, bg: "#f7f7fb", accent: "#3b5bdb", head: "Sora", text: "Inter", css: () => `
+html[data-t="morning"]{--bg:#fff6e8}html[data-t="evening"]{--bg:#ffe9dc}
+html[data-t="night"]{--bg:#161822;--fg:#eef0f6;--mut:#b4b9c9;--ac:#b9c4ff;--line:#ffffff22}
+html[data-t="night"] :is(.tile,.tile:first-child:nth-last-child(n+2)){background:#20232f;box-shadow:none}
+html[data-low] img:not(.big){display:none}html[data-low] *{animation:none!important;transition:none!important}` },
+
+  anti: { name: "Anti-design", bg: "#f2ff3d", accent: "#0000ee", head: "Space Grotesk", text: "Space Grotesk", css: () => `
+h1{font-size:clamp(3rem,13vw,10rem);line-height:.82;rotate:-3deg;margin-block:40px}h2{text-decoration:underline wavy}
+.bento{display:block}.tile,.tile:first-child:nth-last-child(n+2){width:min(100%,680px);border:2px dashed #000;border-radius:0;background:#fff;box-shadow:none;margin-bottom:-6px}
+.tile:nth-child(even){margin-left:auto;rotate:1.5deg;background:#ff8ad8}.tile:nth-child(odd){rotate:-1deg}.tile p{color:#000}
+.go{border-radius:0;outline:3px solid #000}.stats b{writing-mode:vertical-rl;background:#000;color:#f2ff3d;padding:12px}img{border-radius:0}` },
+
+  room: { name: "Shared wall", bg: "#eef7f1", accent: "#0a7a52", head: "Bricolage Grotesque", text: "DM Sans", css: loud => `
+body{background:radial-gradient(#0a7a5226 1.5px,#0000 2px) 0 0/26px 26px,var(--bg)}h1{font-size:clamp(2.8rem,9vw,6.5rem)}
+.tile,.tile:first-child:nth-last-child(n+2){position:relative;background:#fff;border:2px solid ${loud};border-radius:24px 24px 24px 4px;transition:rotate .3s,translate .3s}
+.tile:hover{rotate:1.5deg;translate:0 4px}.bento{gap:24px}blockquote{padding:28px;margin-top:48px;background:#fff;border-radius:28px 28px 28px 4px}` },
+
+  decay: { name: "Impermanent", bg: "#e9e6df", accent: "#7a3b2e", head: "Fraunces", text: "Source Serif 4", css: () => `
+body::after{content:"";position:fixed;inset:0;z-index:20;pointer-events:none;background:${GRAIN};opacity:.18}
+h1{font-size:clamp(3rem,10vw,7.5rem);text-shadow:.04em 0 #7a3b2e55,-.04em 0 #2e5a7a44}
+img{filter:sepia(.45) contrast(.95);border-radius:0}.tile,.tile:first-child:nth-last-child(n+2){border:0;border-bottom:2px dotted #6b635a;border-radius:0;background:none;box-shadow:none}
+.tile:nth-child(3){border-bottom-style:dashed}.end{border-top:2px dotted #6b635a}
+@media(prefers-reduced-motion:no-preference){h2:hover{animation:glitch .3s steps(3) 2}@keyframes glitch{33%{translate:3px 0;text-shadow:-4px 0 #7a3b2e99}66%{translate:-3px 0;text-shadow:4px 0 #2e5a7a99}}}` }
 };
 const LOOKS = Object.keys(STYLES);
 const ONE = { bg: "#ffffff", accent: "#0b6e63", head: "Inter", text: "Inter", css: () => `
@@ -851,7 +879,7 @@ ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>
 ${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
-${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : ""}
+${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : ""}${look.ambient ? `<script>const d=document.documentElement,h=new Date().getHours();d.dataset.t=h<6||h>=21?"night":h<11?"morning":h<18?"day":"evening";navigator.getBattery&&navigator.getBattery().then(b=>{if(!b.charging&&b.level<=.15)d.dataset.low=1})<\/script>` : ""}
 </body></html>`;
 }
 
@@ -1161,7 +1189,7 @@ async function direct(id) {
     if (id !== job) return;
     const last = design?.style;
     design = checkDesign(d, units(structure(content).groups).length);
-    if (!design.style || design.style === last) design.style = last ? LOOKS[(LOOKS.indexOf(last) + 1) % LOOKS.length] : "bento";
+    if (!design.style || design.style === last) { const safe = LOOKS.filter(k => !["zero", "ambient", "anti", "room", "decay"].includes(k)); design.style = last ? safe[(safe.indexOf(last) + 1) % safe.length] : "bento"; }
     const source = content.title + content.desc + content.blocks.map(b => b.text || "").join(" ");
     if ((design.headline.match(/\d+/g) || []).some(n => !source.includes(n))) design.headline = "";
     theme = "ai"; show();
@@ -1213,7 +1241,8 @@ const MENU = {
   "Simple and fast": { editorial: "architecture, luxury", brutal: "startups, portfolios", swiss: "museums, B2B", duotone: "brands, events", eco: "non-profits, public services" },
   "Tech and product": { bento: "products, many features", glass: "apps, finance", dark: "AI, developer tools", talk: "travel, bookings" },
   "Warm and personal": { zine: "indie shops, culture", bio: "wellness, boutique hotels", collage: "musicians, streetwear", retro: "gaming, artists" },
-  "Motion and story": { kinetic: "agencies, festivals", scrolly: "launches, brand stories", playful: "creative agencies, shops" }
+  "Motion and story": { kinetic: "agencies, festivals", scrolly: "launches, brand stories", playful: "creative agencies, shops" },
+  "Experimental": { zero: "concierge, assistants", ambient: "wellness, reading", anti: "avant-garde, music", room: "drops, communities", decay: "art, limited events" }
 };
 $("styles").add(new Option("AI design", "ai"));
 for (const [group, looks] of Object.entries(MENU)) {
