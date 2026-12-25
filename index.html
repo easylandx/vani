@@ -49,11 +49,45 @@ details{margin-top:12px;color:#3f6b70}summary{cursor:pointer}details>*:not(summa
 iframe{border:0;border-radius:12px;background:#fff;height:75vh;width:100%}
 iframe.mobile{width:390px;max-width:100%}
 #stage{display:block;overflow:hidden}#pv{display:block;max-width:none!important;transform-origin:top left}
+#top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}#top h1{margin:0}
+.tools{display:flex;gap:10px;flex:none}
+#share,#info{width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+#share{background:#25d366}#share svg{width:24px;height:24px;fill:#fff}
+#info{background:#faff00;color:#1d1b22;border:2px solid #1d1b22;font:italic 800 1.25rem/1 Georgia,serif}
+#share:focus-visible,#info:focus-visible{outline:3px solid #00707a;outline-offset:3px}
+#help{width:min(560px,calc(100% - 24px));max-height:calc(100% - 32px);padding:0;border:0;border-radius:18px;background:#fff;color:#063b40;overflow:auto;box-shadow:0 12px 40px #063b4059}
+#help::backdrop{background:#063b408c}
+#help .in{padding:18px 20px 22px}#help h2{margin:0 40px 8px 0;font-size:1.3rem}#help h3{margin:18px 0 4px;font-size:1rem}
+#help p,#help ul{margin:4px 0}#help ul{padding-left:1.2rem}#help li{margin:3px 0}
+#help .intro{background:#f3ffd9;border-left:5px solid #c6ff3d;border-radius:10px;padding:10px 12px}
+#helpX{position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0}
 </style>
 </head>
 <body>
 <main>
-<h1><a id="home" href="https://easylandx.github.io/vani/"><img src="favicon.svg" alt="" width="64" height="64"><b>Va<span>ni</span></b></a></h1>
+<div id="top"><h1><a id="home" href="https://easylandx.github.io/vani/"><img src="favicon.svg" alt="" width="64" height="64"><b>Va<span>ni</span></b></a></h1>
+<div class="tools"><a id="share" href="#" aria-label="Share on WhatsApp" title="Share on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a><button type="button" id="info" aria-label="How Vani works" title="How Vani works" aria-haspopup="dialog">i</button></div></div>
+<dialog id="help" aria-labelledby="helpT"><div class="in">
+<button type="button" id="helpX" aria-label="Close">✕</button>
+<h2 id="helpT">How Vani works</h2>
+<p class="intro">Paste the address of a web page and Vani shows the same content in a completely new design.</p>
+<h3>Redesign a page</h3>
+<ul><li>Type the address and tap <b>Redesign it</b>.</li>
+<li>If the site blocks readers, open <b>Paste HTML instead</b> and paste the page source.</li>
+<li><b>Improve the copy</b> lets the AI rewrite some paragraphs and shows each change. Untick it to see your original text.</li></ul>
+<h3>Choose the look</h3>
+<ul><li>Pick from the <b>Design</b> list, or tap <b>Try another design</b> for a new AI design.</li>
+<li>Check it with <b>Mobile</b>, <b>Desktop</b> and <b>Full page</b>.</li>
+<li><b>Redesign the whole site</b> also reads linked pages, up to 8 pages.</li></ul>
+<h3>Keep it or put it online</h3>
+<ul><li><b>Download</b> saves your redesigned site.</li>
+<li><b>Publish online</b> puts it on Surge.sh for free. You need a Surge token; you can get one right there. Click the link Surge emails you, or the site expires after 90 minutes.</li>
+<li>Publishing to a name you already use replaces that site.</li></ul>
+<h3>Privacy and permission</h3>
+<ul><li>Only redesign sites you own or have permission to use.</li>
+<li>The page text goes to Cloudflare Workers AI only when you use AI design or improve the copy.</li>
+<li>If Vani cannot read a page, it asks the free r.jina.ai reader, which receives the address you typed.</li></ul>
+</div></dialog>
 <p class="sub">Paste any web page. Get the same content in a completely new design.</p>
 <form id="f">
   <input id="url" type="text" inputmode="url" autocomplete="url" placeholder="yourwebsite.com" aria-label="Website address">
@@ -96,7 +130,7 @@ iframe.mobile{width:390px;max-width:100%}
   <p id="source"></p>
   <div id="stage"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 9.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 10.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1317,6 +1351,17 @@ $("open").onclick = () => {
   f.srcdoc = linked() + NAV(false);
 };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ---------- top buttons: WhatsApp share and help (as in Dropz) ---------- */
+(() => {
+  const a = $("share"), ua = navigator.userAgent;
+  const text = encodeURIComponent("Give any web page a completely new design with Vani: https://easylandx.github.io/vani/");
+  if (/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) a.href = "whatsapp://send?text=" + text;
+  else { a.href = "https://web.whatsapp.com/send?text=" + text; a.target = "_blank"; a.rel = "noopener"; }
+  const d = $("help");
+  $("info").onclick = () => { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); };
+  $("helpX").onclick = () => { if (d.close) d.close(); else d.removeAttribute("open"); };
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+})();
 </script>
 </body>
 </html>
