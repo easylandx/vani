@@ -22,6 +22,6 @@ https://vani.paniaguai.workers.dev/?whoami=1 then shows "ai":true.
 
 ## Roadmap
 1. Done: AI art direction and optional copy tightening
-2. Whole site, not only one page
-3. Publish in one click (reuse Dropz)
-4. Free / Pro
+3. Done: whole site (up to 8 pages, ZIP download)
+4. Publish in one click (reuse Dropz)
+5. Free / Pro
