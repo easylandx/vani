@@ -622,10 +622,10 @@ function essentials(c, design, max = 3) {
   const buy = buying || (!booking && !BOOK.test(all) && (BUY.test(all) || /€/.test(all)));
   const es = !/^en/i.test(c.lang);
   const direct = booking || buying;
-  const verb = es ? (buy ? (direct ? "Comprar ahora" : "Pedir") : (direct ? "Reservar ahora" : "Reservar")) : (buy ? (direct ? "Buy now" : "Order") : (direct ? "Book now" : "Book"));
+  const verb = es ? (buy ? (direct ? "Comprar" : "Pedir") : (direct ? "Reservar" : "Reservar")) : (buy ? (direct ? "Buy" : "Order") : (direct ? "Book" : "Book"));
   let action = direct ? { href: direct.href, label: verb }
     : c.whatsapp ? { href: c.whatsapp, label: verb + (es ? " por WhatsApp" : " on WhatsApp") }
-    : contact[0] ? { href: contact[0].href, label: es ? (buy ? "Comprar ahora" : "Reservar ahora") : (buy ? "Buy now" : "Book now") } : s.cta;
+    : contact[0] ? { href: contact[0].href, label: es ? (buy ? "Comprar" : "Reservar") : (buy ? "Buy" : "Book") } : s.cta;
   if (action && design?.action) action = { href: action.href, label: design.action };
   return { s, hero, offers, stats, said, contact, legal, action };
 }
@@ -691,16 +691,16 @@ main,footer,.in{max-width:1180px}.in{padding-block:8px}h1{font-size:clamp(2.2rem
 body{font-size:1rem;line-height:1.5}
 .hero{padding-block:32px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:center}.hero p{font-size:1.1rem;margin-top:14px}.hero .go{margin-top:18px}
 .hero .soc{margin-top:14px}.hero .stats{margin-top:20px;padding-block:12px;gap:8px 32px}.stats b{font-size:1.4rem}
-.big{margin:0;aspect-ratio:4/3;max-height:420px}
+.hero .big{margin:0 auto;width:auto;max-width:100%;height:auto;max-height:420px;aspect-ratio:auto;object-fit:contain}
 .bento{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:32px}
 .tile,.tile:first-child:nth-last-child(n+2){grid-column:auto;gap:12px;padding:16px;border-radius:18px;background:#fff}
-.tile img{aspect-ratio:auto;height:115px}.tile p{margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile img{aspect-ratio:auto;height:150px;object-fit:contain}.tile p{margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tile ul{margin-top:8px}.tile li{padding:5px 0}.tile .go{margin-top:12px;min-height:44px;padding:8px 20px}
-.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}.strip img{height:100px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}.strip img{height:130px;object-fit:contain}
 blockquote{padding-top:32px;font-size:1.3rem;text-align:center}
 .end{margin-top:28px;padding-block:20px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}.end .go{margin:0}.end .soc{margin:0}footer{padding-block:16px 90px}
 @media(min-width:800px){.hero:has(.big){grid-template-columns:1.1fr 1fr}footer{padding-bottom:80px}}
-@media(max-width:799px){.big{aspect-ratio:4/3}}` };
+` };
 
 function focus(c, key, design) {
   const ai = key === "ai" && design, one = key === "minimal", e = essentials(c, ai ? design : null, one ? 6 : 3);
@@ -747,19 +747,19 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 ${look.css(loud)}
 ${SOC_CSS}.wa svg{width:22px;height:22px}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
-<header class="top"><div class="in"><b>${brand(c)}</b>${e.action ? btn(e.action, "go small") : ""}</div></header>
+<header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
 <section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
-  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action ? btn({ label: e.action.label, href: /wa\.me|api\.whatsapp/i.test(e.action.href) ? e.action.href + (e.action.href.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(o.title) : e.action.href }, "go") : ""}</div></article>`;
+  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
 }).join("")}</div>` : ""}
 ${extra.length > 1 ? `<div class="strip">${extra.map(b => img(b)).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
 ${go || socials(c) ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
-${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : e.action ? btn(e.action, "go float") : ""}
+${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : ""}
 </body></html>`;
 }
 
