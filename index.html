@@ -714,6 +714,10 @@ function focus(c, key, design) {
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
   const hero = e.hero;
+  const PRICE = /preci|tarifa|price|pricing|€/i;
+  // on WhatsApp the message names what was tapped
+  const pay = item => !/wa\.me|api\.whatsapp/i.test(e.action.href) ? e.action.href : e.action.href + (e.action.href.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(item);
+  const goes = (href, html, cls = "") => `<a ${cls ? `class="${cls}" ` : ""}href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
   const used = new Set([hero?.src, ...e.offers.map(o => o.pic?.src)]);
   const extra = one ? c.blocks.filter(b => b.type === "img" && photo(b) && !used.has(b.src)).slice(0, 4) : [];
   return `<!doctype html>
@@ -737,7 +741,7 @@ h1,h2{font-family:var(--h);text-wrap:balance;margin:0;font-optical-sizing:auto}h
 .tile p{color:var(--mut);margin:14px 0 0}.more{display:inline-block;margin-top:12px;padding-block:12px;font-weight:700;color:var(--ac)}.brand{text-decoration:none}.top nav a{text-decoration:none;padding-block:8px}.tile img{aspect-ratio:4/3}
 @media(min-width:800px){.tile.wide:has(img){display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px}}
 @media(max-width:799px){.tile{grid-column:1/-1}.big{aspect-ratio:4/5}}
-.tile ul{list-style:none;padding:0;margin:20px 0 0}.tile li{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}.tile li b{white-space:nowrap;color:var(--ac)}
+.tile ul{list-style:none;padding:0;margin:20px 0 0}.tile li{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}.tile li b{white-space:nowrap;color:var(--ac)}.tile .row{display:flex;flex:1;justify-content:space-between;gap:20px;text-decoration:none}.tile .row:hover span{text-decoration:underline}
 blockquote{margin:0;padding-top:clamp(72px,11vw,128px);font:500 clamp(1.6rem,3.8vw,2.8rem)/1.25 var(--h);letter-spacing:-.02em;text-wrap:balance}
 .end{margin-top:clamp(72px,11vw,128px);padding-block:clamp(48px,8vw,96px);text-align:center;border-top:1px solid var(--line)}
 footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85rem;color:var(--mut)}footer a{margin-right:20px}
@@ -747,12 +751,12 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 ${look.css(loud)}
 ${SOC_CSS}.wa svg{width:22px;height:22px}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
-<header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => back(l.href, esc(l.label))).join("")}</nav></div></header>
+<header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
 <section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
-  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
+  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li>${e.action ? goes(pay(name), `<span>${esc(name)}</span><b>${esc(v)}</b>`, "row") : `<span>${esc(name)}</span><b>${esc(v)}</b>`}</li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action && (list || PRICE.test(o.title + " " + o.text)) ? goes(pay(o.title), e.action.label, "more") : o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
 }).join("")}</div>` : ""}
 ${extra.length > 1 ? `<div class="strip">${extra.map(b => img(b)).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
