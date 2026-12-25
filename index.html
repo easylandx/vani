@@ -32,6 +32,9 @@ details{margin-top:12px;color:#aaa4bd}summary{cursor:pointer}details>*:not(summa
 #bar{justify-content:space-between;margin-bottom:12px}
 #stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none}
 #stats li{background:#1a1626;border-radius:14px;padding:8px 14px;color:#aaa4bd;font-size:.85rem}#stats b{display:block;color:#fff;font-size:1.25rem}
+.opt{display:flex;gap:8px;align-items:center;margin-top:12px;color:#aaa4bd}.opt input{width:auto}
+#changes{margin:0 0 12px}#changes li{margin:10px 0}#changes del{display:block;opacity:.6}#changes ins{display:block;text-decoration:none;color:#c6ff3d}
+.legal{color:#7d7791;font-size:.85rem;margin-top:24px}
 #stage{background:#1a1626;border-radius:20px;padding:10px;display:flex;justify-content:center}
 iframe{border:0;border-radius:12px;background:#fff;height:75vh;width:100%}
 iframe.mobile{width:390px;max-width:100%}
@@ -45,6 +48,7 @@ iframe.mobile{width:390px;max-width:100%}
   <input id="url" type="text" inputmode="url" autocomplete="url" placeholder="yourwebsite.com" aria-label="Website address">
   <button class="main" id="go">Redesign it</button>
 </form>
+<label class="opt"><input type="checkbox" id="copy"> Improve the copy (the AI rewrites some paragraphs and shows each change)</label>
 <details><summary>Paste HTML instead (for sites that block readers)</summary>
   <textarea id="raw" rows="5" placeholder="On the site: View source, select all, copy, paste here" aria-label="Page HTML"></textarea>
   <button type="button" id="goRaw">Redesign pasted HTML</button>
@@ -59,12 +63,14 @@ iframe.mobile{width:390px;max-width:100%}
   <div class="row" id="bar">
     <div class="row" id="styles"></div>
     <div class="row">
-      <button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
+      <button type="button" id="again">Try another design</button><button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
       <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button>
     </div>
   </div>
+  <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
   <div id="stage"><iframe id="pv" sandbox="allow-popups" title="Redesigned website preview"></iframe></div>
 </section>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI to design it.</p>
 </main>
 <script>
 "use strict";
@@ -297,31 +303,145 @@ footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9re
 .sticky{position:fixed;z-index:6;right:16px;bottom:16px;max-width:calc(100% - 32px);box-shadow:0 10px 30px #0005;background:var(--ac);color:var(--on);border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){section.block,.cards article{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 30%}@keyframes up{from{opacity:.15;transform:translateY(40px)}}}}`;
 
-function render(c, key) {
-  const t = THEMES[key], s = structure(c);
-  const sections = s.groups.map((g, n) => g.cards
+// a heading and the card grids after it move together, so reordering never splits them
+function units(groups) {
+  const out = [];
+  for (const g of groups) {
+    const last = out[out.length - 1];
+    if (g.cards && last && !last[0].g.cards) last.push({ g }); else out.push([{ g }]);
+  }
+  let n = 0; out.forEach(u => u.forEach(x => x.n = n++));
+  return out;
+}
+
+/* ---------- colours: the AI picks two, we keep them readable ---------- */
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hex = a => "#" + a.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+const lum = h => rgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [.2126, .7152, .0722][i], 0);
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+const mix = (a, b, t) => hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t));
+const ink = bg => ratio(bg, "#111111") > ratio(bg, "#ffffff") ? "#111111" : "#ffffff";
+function palette(bg, accent) {
+  const isHex = v => /^#[0-9a-f]{6}$/i.test(v);
+  if (!isHex(bg)) bg = "#f5f3ee";
+  if (!isHex(accent)) accent = "#3b5bdb";
+  // mid-tone backgrounds make poor reading, so push them light or dark
+  const L = lum(bg); if (L > .08 && L < .6) bg = mix(bg, L > .25 ? "#ffffff" : "#000000", .85);
+  const fg = ink(bg), card = mix(bg, "#ffffff", fg === "#111111" ? .65 : .07);
+  for (let i = 0; i < 20 && Math.min(ratio(accent, bg), ratio(accent, card)) < 4.5; i++) accent = mix(accent, fg, .1);
+  return { bg, fg, card, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
+}
+
+const FONTS = { "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
+  "Syne": "Syne:wght@600;800", "DM Serif Display": "DM+Serif+Display", "Bricolage Grotesque": "Bricolage+Grotesque:wght@400;800", "DM Sans": "DM+Sans:wght@400;700",
+  "Source Serif 4": "Source+Serif+4:wght@400;700", "Nunito Sans": "Nunito+Sans:wght@400;700" };
+const oneOf = (v, list) => list.includes(v) ? v : list[0];
+
+// everything the AI returns is checked here; unknown values fall back to defaults
+function checkDesign(d, count) {
+  const order = [...new Set((Array.isArray(d.order) ? d.order : []).filter(i => Number.isInteger(i) && i >= 0 && i < count))];
+  for (let i = 0; i < count; i++) if (!order.includes(i)) order.push(i);
+  const layouts = {}; let bands = 0;
+  for (const l of Array.isArray(d.layouts) ? d.layouts : []) {
+    let v = oneOf(l?.layout, ["card", "split", "center", "band"]);
+    if (v === "band" && ++bands > 2) v = "card";
+    layouts[l?.i] = v;
+  }
+  return { business: String(d.business || "").slice(0, 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
+    head: oneOf(d.headingFont, Object.keys(FONTS)), text: oneOf(d.bodyFont, Object.keys(FONTS)), hero: oneOf(d.hero, ["split", "center", "statement"]), order, layouts };
+}
+
+const AI_CSS = `
+body{background:var(--bg)}
+section.block,.cards article,.hero{border-color:color-mix(in srgb,var(--fg) 14%,transparent)}
+main section.block.l-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+main section.block.l-center{display:block;text-align:center}.l-center .btns{justify-content:center}.l-center .chips,.l-center table{text-align:left}
+main section.block.l-card{display:block}
+main section.block.l-band{display:block;background:var(--ac);color:var(--on);border-radius:var(--r);padding:clamp(28px,6vw,72px)}
+main section.block.l-band :is(a,p,blockquote,h2,h2::before){color:var(--on)}
+main section.block.l-band .chips li{background:color-mix(in srgb,var(--on) 14%,transparent)}
+main .hero.h-center{grid-template-columns:1fr;text-align:center}.h-center .btns{justify-content:center}.h-center img{margin-inline:auto}
+main .hero.h-statement{grid-template-columns:1fr}.h-statement h1{font-size:clamp(3rem,12vw,9rem)}.h-statement .lead{max-width:40ch}
+main .hero.h-statement{text-align:center}.h-statement .btns{justify-content:center}.h-center .lead,.h-statement .lead{margin-inline:auto}
+main section.block.l-band h2::before{color:var(--on)}`;
+
+function render(c, key, design) {
+  const s = structure(c), ai = key === "ai" && design;
+  const t = THEMES[ai ? design.base : key];
+  let list = units(s.groups);
+  if (ai) list = design.order.map(i => list[i]).filter(Boolean);
+  const one = (g, n, i) => g.cards
     ? `<div class="cards">${g.cards.map((x, m) => `<article id="s${n}-${m}"><h3>${linkify(x.title, x.links)}</h3>${body(x.blocks)}</article>`).join("")}</div>`
-    : g.blocks.length
-      ? `<section class="block" id="s${n}"><h2>${linkify(g.title, g.links)}</h2><div>${body(g.blocks)}</div></section>`
-      : `<section class="block plain" id="s${n}"><h2>${linkify(g.title, g.links)}</h2></section>`).join("\n");
+    : `<section class="block ${g.blocks.length ? "" : "plain"} ${ai && g.blocks.length ? "l-" + (design.layouts[i] || "card") : ""}" id="s${n}"><h2>${linkify(g.title, g.links)}</h2>${g.blocks.length ? `<div>${body(g.blocks)}</div>` : ""}</section>`;
+  const order = ai ? design.order : list.map((_, i) => i);
+  const sections = list.map((u, k) => u.map(x => one(x.g, x.n, order[k])).join("\n")).join("\n");
   // the site's own menu, or one built from its section titles
   const menu = c.nav.length ? c.nav.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)
-    : s.groups.map((g, n) => g.title && words(g.title) < 7 ? `<a href="about:srcdoc#s${n}">${esc(g.title)}</a>` : "").filter(Boolean).slice(0, 6);
+    : list.flat().map(({ g, n }) => g.title && words(g.title) < 7 ? `<a href="about:srcdoc#s${n}">${esc(g.title)}</a>` : "").filter(Boolean).slice(0, 6);
   const intro = body(s.intro.blocks);
+  let fonts = "family=" + t.font.replace(/ /g, "+"), extra = "";
+  if (ai) {
+    const k = design.colors;
+    fonts = [...new Set([design.head, design.text])].map(f => "family=" + FONTS[f]).join("&");
+    extra = `:root{--bg:${k.bg};--fg:${k.fg};--card:${k.card};--ac:${k.ac};--on:${k.on};--mut:${k.mut};--f:'${design.text}',sans-serif;--h:'${design.head}',serif}${AI_CSS}`;
+  }
+  const hero = ai ? "h-" + design.hero + (design.hero === "split" && s.heroImg ? " split" : "") : s.heroImg ? "split" : "";
   return `<!doctype html>
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${t.font.replace(/ /g, "+")}&display=swap">
-<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}</style></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
+<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}${extra}</style></head><body>
 <header class="top"><b>${esc(c.site.slice(0, 40))}</b><nav>${menu.join("")}</nav></header>
 <main>
-<div class="hero ${s.heroImg ? "split" : ""}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
+<div class="hero ${hero}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
 ${s.cta ? `<div class="btns">${btn(s.cta, "primary")}</div>` : ""}${intro}</div>${s.heroImg ? `<div>${img(s.heroImg, 'fetchpriority="high"')}</div>` : ""}</div>
 ${sections}
 </main>
 <footer>${c.foot.map(l => l.href ? `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>` : `<p>${esc(l.label)}</p>`).join("")}</footer>
 ${s.cta ? btn(s.cta, "sticky") : ""}
 </body></html>`;
+}
+
+/* ---------- AI requests ---------- */
+const workerUrl = () => $("worker").value.trim().replace(/\/+$/, "") || WORKER;
+async function askAI(path, data) {
+  let r;
+  try { r = await fetch(workerUrl() + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data), signal: AbortSignal.timeout(90000) }); }
+  catch { throw new Error("Could not reach the AI. Check that the new worker.js is deployed."); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.result) throw new Error(d.error || "The AI is not available (" + r.status + ").");
+  return d.result;
+}
+function outline(c) {
+  const s = structure(c);
+  return { title: c.title.slice(0, 120), description: (c.desc || s.lead?.text || "").slice(0, 300), lang: c.lang, siteColour: c.color,
+    sections: units(s.groups).slice(0, 24).map((u, i) => ({ i, heading: (u[0].g.title || u[0].g.cards?.[0].title || "").slice(0, 80),
+      text: u.flatMap(x => x.g.cards ? x.g.cards.flatMap(k => [{ text: k.title }, ...k.blocks]) : x.g.blocks).map(b => b.text || "").join(" ").slice(0, 160),
+      cards: u.reduce((n, x) => n + (x.g.cards?.length || 0), 0) })) };
+}
+// a rewrite is accepted only if numbers, emails, web addresses and links survive
+const facts = t => (t.match(/\d+|\S+@\S+\.\w+|https?:\/\/\S+|www\.\S+/g) || []).sort().join("|");
+function safeRewrite(b, text) {
+  if (typeof text !== "string") return false;
+  const t = clean(text);
+  return t !== b.text && facts(t) === facts(b.text) && t.length > b.text.length * .4 && t.length < b.text.length * 1.5 && (b.links || []).every(l => t.includes(l.label));
+}
+async function improve(c) {
+  const picked = []; let size = 0;
+  c.blocks.forEach((b, id) => {
+    if (b.type === "p" && words(b.text) >= 8 && b.text.length <= 700 && picked.length < 24 && size + b.text.length < 7000) { picked.push({ id, text: b.text }); size += b.text.length; }
+  });
+  if (!picked.length) return { content: c, changes: [] };
+  const res = await askAI("/api/copy", { items: picked });
+  const blocks = c.blocks.slice(), changes = [];
+  for (const item of Array.isArray(res.items) ? res.items : []) {
+    const b = c.blocks[item?.id];
+    if (b && picked.some(p => p.id === item.id) && safeRewrite(b, item.text)) {
+      blocks[item.id] = { ...b, text: clean(item.text) };
+      changes[item.id] = { before: b.text, after: clean(item.text) };
+    }
+  }
+  return { content: { ...c, blocks }, changes: Object.values(changes) };
 }
 
 /* ---------- app ---------- */
@@ -355,23 +475,52 @@ async function read(url) {
   } catch (e) { if (first) return first; throw e; }
 }
 
+let design = null, better = null, job = 0;
+const current = () => better && $("copy").checked ? better.content : content;
 function show() {
-  output = render(content, theme);
+  output = render(current(), theme, design);
   $("pv").srcdoc = output;
   [...$("styles").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === theme));
+  const list = better && $("copy").checked ? better.changes : [];
+  $("changes").hidden = !list.length;
+  $("changesN").textContent = list.length + " paragraphs rewritten. Check them before publishing.";
+  $("changesL").innerHTML = list.map(x => `<li><del>${esc(x.before)}</del><ins>${esc(x.after)}</ins></li>`).join("");
+}
+function aiButton(label, busy) {
+  const b = $("styles").querySelector('[data-k="ai"]'); b.textContent = label; b.disabled = busy; $("again").disabled = busy;
+}
+async function direct(id) {
+  aiButton("AI is designing…", true); say("The AI is designing your page. The basic styles work meanwhile.");
+  try {
+    const o = outline(content);
+    const d = await askAI("/api/design", design ? { ...o, previous: { base: design.base, colours: design.colors.ac, note: "make it clearly different from this" } } : o);
+    if (id !== job) return;
+    design = checkDesign(d, units(structure(content).groups).length); theme = "ai"; show();
+    say("AI design ready" + (design.business ? ": read as " + design.business + "." : "."));
+  } catch (e) { if (id === job) say(e.message + " Showing a basic style.", true); }
+  if (id === job) aiButton(design ? "AI design" : "Retry AI design", false);
+}
+async function rewrite(id) {
+  say("Improving the copy…");
+  try {
+    const r = await improve(content);
+    if (id !== job) return;
+    better = r; show(); say(r.changes.length ? "Copy improved. Untick the box to see your original text." : "The AI found nothing safe to change.");
+  } catch (e) { if (id === job) { $("copy").checked = false; say(e.message, true); } }
 }
 function redesign(html, url) {
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; $("out").hidden = false; show();
+  content = c; design = better = null; theme = "bento"; const id = ++job;
+  $("out").hidden = false; show();
   const shown = new DOMParser().parseFromString(output, "text/html").body;
   shown.querySelectorAll("*").forEach(e => e.append(" "));
   const have = new Set((shown.textContent.toLowerCase().match(/[\p{L}\p{N}]+/gu)) || []);
   const source = c.blocks.map(b => b.rows ? b.rows.flat().join(" ") : b.text || b.label || "").concat(c.nav.map(l => l.label), c.foot.map(l => l.label)).join(" ").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   const kept = source.length ? Math.floor(100 * source.filter(w => have.has(w)).length / source.length) : 100;
   const stat = (n, label) => `<li><b>${n}</b>${label}</li>`;
-  $("stats").innerHTML = stat(source.length, "words found") + stat(kept + "%", "of them in the new page") + stat(c.blocks.filter(b => b.type === "img").length, "images") + stat(Math.max(1, Math.round(output.length / 1024)) + " KB", "page code, no scripts");
-  say("Done. Try the three styles.");
+  $("stats").innerHTML = stat(source.length, "words found") + stat(kept + "%", "of them kept (original text)") + stat(c.blocks.filter(b => b.type === "img").length, "images") + stat(Math.max(1, Math.round(output.length / 1024)) + " KB", "page code, no scripts");
+  direct(id).then(() => { if (id === job && $("copy").checked) return rewrite(id); });
 }
 
 async function run(job) {
@@ -392,10 +541,12 @@ $("goRaw").onclick = () => run(async () => {
   let base = $("url").value.trim(); if (base && !/^https?:/i.test(base)) base = "https://" + base;
   redesign($("raw").value, base);
 });
-for (const [k, t] of Object.entries(THEMES)) {
+for (const [k, t] of [["ai", { name: "AI design" }], ...Object.entries(THEMES)]) {
   const b = document.createElement("button"); b.type = "button"; b.textContent = t.name; b.dataset.k = k;
-  b.onclick = () => { theme = k; show(); }; $("styles").append(b);
+  b.onclick = () => { if (k === "ai" && !design) return direct(job); theme = k; show(); }; $("styles").append(b);
 }
+$("again").onclick = () => direct(job);
+$("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 const device = m => { $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
 $("mob").onclick = () => device(true); $("desk").onclick = () => device(false); device(false);
 const file = () => new Blob([output.replaceAll('href="about:srcdoc#', 'href="#')], { type: "text/html" });
