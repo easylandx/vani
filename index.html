@@ -98,6 +98,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <p class="intro">Paste the address of a web page and Vani shows the same content in a completely new design.</p>
 <h3>Redesign a page</h3>
 <ul><li>Type the address and tap <b>Redesign it</b>.</li>
+<li><b>Paste a list of websites</b> picks the addresses out of any text. Step through them with <b>→</b>; tap <b>Try another design</b> for an AI design.</li>
 <li>Every address you enter is saved in this browser. Pick one with <b>▾</b>, or step through them with <b>←</b> and <b>→</b>.</li>
 <li>If the site blocks readers, open <b>Paste HTML instead</b> and paste the page source.</li>
 <li><b>Improve the copy</b> lets the AI rewrite some paragraphs and shows each change. Untick it to see your original text.</li></ul>
@@ -120,6 +121,10 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <span id="gocol"><button class="main" id="go">Redesign it</button><span id="arrows"><button type="button" id="prev" aria-label="Previous website" title="Previous website" disabled>←</button><button type="button" id="next" aria-label="Next website" title="Next website" disabled>→</button></span></span>
 </form>
 <label class="opt"><input type="checkbox" id="copy"> Improve the copy with AI</label>
+<details id="listBox"><summary>Paste a list of websites</summary>
+  <textarea id="list" rows="5" placeholder="Paste any text with web addresses in it" aria-label="List of websites"></textarea>
+  <button type="button" id="addList">Add and show the first</button>
+</details>
 <details><summary>Paste HTML instead (for sites that block readers)</summary>
   <textarea id="raw" rows="5" placeholder="On the site: View source, select all, copy, paste here" aria-label="Page HTML"></textarea>
   <button type="button" id="goRaw">Redesign pasted HTML</button>
@@ -156,7 +161,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 18.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 19.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1282,7 +1287,7 @@ function redesign(html, url, kept) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; design = kept?.design || null; better = null; theme = kept?.theme || "bento"; aiButton("AI design", false); say("Ready."); const id = ++job;
+  content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; theme = kept?.theme || "bento"; aiButton("AI design", false); say(note || "Ready."); const id = ++job;
   if (url && !kept) remember(url, html);
   viewing = url || ""; syncHist();
   siteUrl = url; $("site").hidden = !url;
@@ -1403,7 +1408,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 /* ---------- history: every address entered, kept in this browser ---------- */
 const HKEY = "vani-history", HMAX = 100;
-let past = [], viewing = "", pick = 0;
+let past = [], viewing = "", pick = 0, listNote = "";
 try { past = JSON.parse(localStorage.getItem(HKEY)) || []; } catch {}
 const savePast = () => { try { localStorage.setItem(HKEY, JSON.stringify(past)); } catch {} };
 /* page sources are too big for localStorage, so they go to IndexedDB */
@@ -1435,9 +1440,41 @@ async function openPast(n) {
   const html = await pageStore("readonly", s => s.get(p.url));
   if (mine !== pick) return;
   const kept = { theme: p.theme, design: p.design };
-  if (html) { try { redesign(html, p.url, kept); } catch (e) { say(e.message, true); } return; }
-  run(async () => { say("Reading the page…"); const r = await read(p.url); if (mine !== pick) return; remember(p.url, r.html); redesign(r.html, p.url, kept); });
+  if (html) { try { redesign(html, p.url, kept); } catch (e) { $("out").hidden = true; say(e.message, true); } return; }
+  $("out").hidden = true; /* so the site before is not taken for this one */
+  run(async () => {
+    say("Reading the page…"); const r = await read(p.url); if (mine !== pick) return;
+    if (r.url !== p.url) { /* the site moved us: keep one entry, under the address it ended at */
+      if (past.some(x => x.url === r.url)) past.splice(past.indexOf(p), 1); else p.url = r.url;
+      viewing = r.url;
+    }
+    remember(r.url, r.html); redesign(r.html, r.url, kept);
+  });
 }
+/* any text in, web addresses out: emails and file names are left aside */
+function findSites(text) {
+  const found = text.replace(/(^|[\s<(:,;])[\w.+-]+@[\w.-]+/g, "$1 ").match(/(?<![\p{L}\p{N}@._\/-])(https?:\/\/)?([\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}@_-])(:\d+)?([\/?#][^\s<>"'()\[\],;]*)?/giu) || [];
+  const sites = new Map();
+  for (let s of found) {
+    s = s.replace(/[.:!?]+$/, "");
+    if (!/^https?:/i.test(s) && /\.(jpe?g|png|gif|webp|svg|pdf|docx?|xlsx?|zip|txt|csv|html?|js|css|mp[34])$/i.test(s)) continue;
+    try { const u = new URL(/^https?:/i.test(s) ? s : "https://" + s); sites.set(shortUrl(u.href).toLowerCase(), u.href); } catch {}
+  }
+  return [...sites];
+}
+$("addList").onclick = () => {
+  if ($("go").disabled) return;
+  const sites = findSites($("list").value);
+  if (!sites.length) return say("No web addresses found in that text.", true);
+  const known = k => past.find(p => shortUrl(p.url).toLowerCase() === k);
+  const fresh = sites.filter(([k]) => !known(k)), added = fresh.slice(0, HMAX);
+  const first = added.length ? added[0][1] : known(sites[0][0]).url;
+  for (const [, url] of added) past.push({ url });
+  while (past.length > HMAX) pageStore("readwrite", s => s.delete(past.shift().url));
+  savePast(); $("list").value = ""; $("listBox").open = false;
+  openPast(past.findIndex(p => p.url === first));
+  listNote = `${added.length} websites added. Press → for the next one.` + (fresh.length > added.length ? ` ${fresh.length - added.length} left out: the history holds ${HMAX}.` : "");
+};
 $("histB").onclick = () => openList($("hist").hidden);
 $("hist").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1457,6 +1494,7 @@ const ES = {
   "Paste any web page. Get the same content in a completely new design.": "Pega cualquier página web. Obtén el mismo contenido con un diseño completamente nuevo.",
   "yourwebsite.com": "tuweb.com", "Website address": "Dirección de la web", "Redesign it": "Rediseñar",
   "Improve the copy with AI": "Mejorar textos con IA",
+  "Paste a list of websites": "Pegar una lista de webs", "Paste any text with web addresses in it": "Pega cualquier texto con direcciones web", "List of websites": "Lista de webs", "Add and show the first": "Añadir y ver la primera",
   "Websites you have entered": "Webs que has introducido", "Previous website": "Web anterior", "Next website": "Web siguiente",
   "Paste HTML instead (for sites that block readers)": "Pegar HTML (para sitios que bloquean a los lectores)",
   "On the site: View source, select all, copy, paste here": "En el sitio: ver código fuente, seleccionar todo, copiar y pegar aquí",
@@ -1471,7 +1509,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 18.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 18.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 19.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 19.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -1515,7 +1553,8 @@ const ES_MSG = [
   [/Use 3-40 lowercase letters, numbers or hyphens for the page name\./, "Usa de 3 a 40 minúsculas, números o guiones en el nombre."], [/The site is too large\. Remove some files\./, "El sitio es demasiado grande. Quita algunos archivos."],
   [/Too many (tries|publishes)\. Wait 10 minutes\./, "Demasiados intentos. Espera 10 minutos."], [/The server had a problem\. Try again\./, "El servidor tuvo un problema. Inténtalo de nuevo."], [/Bad request\./, "Petición no válida."],
   [/The Vani Worker could not read that page\./, "El Worker de Vani no pudo leer esa página."], [/The backup reader is busy\. Wait a minute and try again\./, "El lector de respaldo está ocupado. Espera un minuto y vuelve a intentarlo."],
-  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/Looking for the international version…/, "Buscando la versión internacional…"], [/Trying the backup reader…/, "Probando el lector de respaldo…"],
+  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/No web addresses found in that text\./, "No se encontraron direcciones web en ese texto."], [/(\d+) websites added\. Press → for the next one\./, "$1 webs añadidas. Pulsa → para la siguiente."], [/(\d+) left out: the history holds (\d+)\./, "$1 se quedaron fuera: el historial guarda $2."],
+  [/Looking for the international version…/, "Buscando la versión internacional…"], [/Trying the backup reader…/, "Probando el lector de respaldo…"],
   [/That address is not allowed\./, "Esa dirección no está permitida."], [/The site answered (\d+)/, "El sitio respondió $1"], [/That link is not a web page\./, "Ese enlace no es una página web."], [/That file is too big\./, "Ese archivo es demasiado grande."], [/Could not reach that site\./, "No se pudo acceder a ese sitio."],
   [/No readable content found\. Try pasting the HTML instead\./, "No se encontró contenido legible. Prueba a pegar el HTML."], [/Ready\./, "Listo."],
   [/Could not connect\. Check the address, or paste the HTML instead\./, "No se pudo conectar. Revisa la dirección o pega el HTML."],
@@ -1530,6 +1569,7 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <p class="intro">Pega la dirección de una página web y Vani muestra el mismo contenido con un diseño completamente nuevo.</p>
 <h3>Rediseña una página</h3>
 <ul><li>Escribe la dirección y toca <b>Rediseñar</b>.</li>
+<li><b>Pegar una lista de webs</b> saca las direcciones de cualquier texto. Recórrelas con <b>→</b>; toca <b>Probar otro diseño</b> para un diseño con IA.</li>
 <li>Cada dirección que introduces se guarda en este navegador. Elige una con <b>▾</b> o recórrelas con <b>←</b> y <b>→</b>.</li>
 <li>Si el sitio bloquea a los lectores, abre <b>Pegar HTML</b> y pega el código de la página.</li>
 <li><b>Mejorar los textos</b> permite a la IA reescribir algunos párrafos y muestra cada cambio. Desmárcalo para ver tu texto original.</li></ul>
