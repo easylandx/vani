@@ -9,6 +9,11 @@ Paste a URL, get the same content in a completely new design.
 - worker.js: reads other websites for the app (goes on Cloudflare)
 - favicon.svg, .nojekyll: for GitHub Pages
 
+## AI
+The Worker needs a Workers AI binding named `AI`
+(Cloudflare > Workers > vani > Bindings > Add > Workers AI).
+https://vani.paniaguai.workers.dev/?whoami=1 then shows "ai":true.
+
 ## Deploy
 1. GitHub: create a public repo `vani` under `easylandx`, upload these files to the root,
    then Settings > Pages > Deploy from a branch > main, / (root).
@@ -16,7 +21,7 @@ Paste a URL, get the same content in a completely new design.
 3. Check https://vani.paniaguai.workers.dev/?whoami=1 shows {"ok":true,"name":"vani"}.
 
 ## Roadmap
-1. AI art direction (layout, colours, optional copy tightening)
+1. Done: AI art direction and optional copy tightening
 2. Whole site, not only one page
 3. Publish in one click (reuse Dropz)
 4. Free / Pro
