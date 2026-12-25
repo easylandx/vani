@@ -34,6 +34,7 @@ details{margin-top:12px;color:#aaa4bd}summary{cursor:pointer}details>*:not(summa
 #stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none}
 #stats li{background:#1a1626;border-radius:14px;padding:8px 14px;color:#aaa4bd;font-size:.85rem}#stats b{display:block;color:#fff;font-size:1.25rem}
 .opt{display:flex;gap:8px;align-items:center;margin-top:12px;color:#aaa4bd}.opt input{width:auto}
+#pubBox{margin:0 0 12px}#pubBox input:not([type=checkbox]){margin-bottom:8px}#slug{flex:1;width:auto}#live a{color:#c6ff3d}
 #changes{margin:0 0 12px}#changes li{margin:10px 0}#changes del{display:block;opacity:.6}#changes ins{display:block;text-decoration:none;color:#c6ff3d}
 .legal{color:#7d7791;font-size:.85rem;margin-top:24px}
 #stage{background:#1a1626;border-radius:20px;padding:10px;display:flex;justify-content:center}
@@ -70,11 +71,25 @@ iframe.mobile{width:390px;max-width:100%}
   </div>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
   <div class="row" style="margin-bottom:12px"><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select></div>
+  <details id="pubBox"><summary>Publish online (free, on Surge.sh)</summary>
+    <div class="row"><input id="slug" type="text" placeholder="page-name" aria-label="Page name"><span>.surge.sh</span></div>
+    <input id="stoken" type="password" autocomplete="off" placeholder="Surge token (filled in if Dropz saved one on this device)" aria-label="Surge token">
+    <details><summary>No token? Get a free one</summary>
+      <input id="semail" type="email" placeholder="Your email" aria-label="Email">
+      <input id="spass" type="password" placeholder="A new password just for Surge" aria-label="New Surge password">
+      <button type="button" id="getToken">Get free token</button>
+    </details>
+    <label class="opt"><input type="checkbox" id="rights"> This is my site, or I have permission to publish its content</label>
+    <p>Publishing to a name you already use replaces that site.</p>
+    <button type="button" class="main" id="pub">Publish</button>
+    <p id="live"></p>
+  </details>
   <div id="stage"><iframe id="pv" sandbox="allow-popups" title="Redesigned website preview"></iframe></div>
 </section>
 <p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI to design it.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <script>
 "use strict";
 const WORKER = "https://vani.paniaguai.workers.dev";
@@ -473,13 +488,13 @@ function fileName(url, used) {
   return name + ".html";
 }
 function pageHtml(p) {
-  if (p === pages[0]) return render(current(), theme, design);
+  if (!pages.length || p === pages[0]) return render(current(), theme, design);
   const d = design && { ...design, hero: design.hero === "statement" ? "center" : design.hero, order: units(structure(p.content).groups).map((_, i) => i), layouts: {} };
   return render(p.content, theme, d);
 }
 // for the download: links between redesigned pages point at the new files
-function localise(html, page) {
-  const map = new Map(); pages.forEach(p => p.keys.forEach(k => map.set(k, p.file)));
+function localise(html, page, list) {
+  const map = new Map(); list.forEach(p => p.keys.forEach(k => map.set(k, p.file)));
   const doc = new DOMParser().parseFromString(html.replaceAll('href="about:srcdoc#', 'href="#'), "text/html");
   const linked = new Set();
   doc.querySelectorAll("a[href]").forEach(a => {
@@ -491,16 +506,15 @@ function localise(html, page) {
     if (a.closest(".top nav")) linked.add(file);
   });
   const nav = doc.querySelector(".top nav");
-  if (pages.length > 1) pages.forEach(p => {
+  if (list.length > 1) list.forEach(p => {
     if (p === page || linked.has(p.file)) return;
-    const a = doc.createElement("a"); a.href = p.file; a.textContent = p === pages[0] ? "Home" : p.content.title.slice(0, 30); nav.append(a);
+    const a = doc.createElement("a"); a.href = p.file; a.textContent = p === list[0] ? "Home" : p.content.title.slice(0, 30); nav.append(a);
   });
   return "<!doctype html>\n" + doc.documentElement.outerHTML;
 }
 function pageList() {
   $("pages").hidden = pages.length < 2;
   $("pages").innerHTML = pages.map((p, i) => `<option value="${i}">${i ? esc(p.content.title.slice(0, 60)) : "Home"}</option>`).join("");
-  $("dl").textContent = pages.length > 1 ? "Download site (ZIP)" : "Download";
 }
 async function wholeSite(id) {
   const home = pages[0], seen = new Set(home.keys), queue = [], used = new Set(), failed = [];
@@ -526,15 +540,124 @@ async function wholeSite(id) {
   $("site").disabled = false; pageList(); show();
   say(`${pages.length} pages redesigned.` + (queue.length ? ` Stopped at ${MAX_PAGES} pages; more are linked.` : "") + (failed.length ? ` Could not read ${failed.length}.` : ""));
 }
-async function download() {
+/* ---------- build the finished site, with its own copy of the images ---------- */
+const MAX_IMAGES = 60, MAX_TOTAL = 25 * 1024 * 1024, DROPZ = "https://dropz.paniaguai.workers.dev";
+const imageCache = new Map();
+// shrink to 1600px and WebP; animated GIFs are left as they are
+async function optimise(blob) {
+  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }[blob.type.split(";")[0]];
+  if (ext === "gif") return { blob, ext };
+  const src = URL.createObjectURL(blob);
+  try {
+    const im = new Image(); im.src = src; await im.decode();
+    const w = im.naturalWidth || 800, h = im.naturalHeight || 600, k = Math.min(1, 1600 / Math.max(w, h));
+    const cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+    const out = await new Promise(ok => cv.toBlob(ok, "image/webp", .82));
+    if (out?.type === "image/webp" && (!ext || k < 1 || out.size < blob.size)) return { blob: out, ext: "webp" };
+  } catch {} finally { URL.revokeObjectURL(src); }
+  return ext ? { blob, ext } : null; // never publish a file type we do not recognise
+}
+function getImage(url) {
+  if (!imageCache.has(url)) imageCache.set(url, (async () => {
+    const r = await fetch(workerUrl() + "/img?url=" + encodeURIComponent(url), { signal: AbortSignal.timeout(20000) });
+    return r.ok && r.headers.get("content-type")?.startsWith("image/") ? optimise(await r.blob()) : null;
+  })().catch(() => null).then(x => { if (!x) imageCache.delete(url); return x; }));
+  return imageCache.get(url);
+}
+async function buildSite() {
+  const list = pages.length ? pages : [{ content, file: "index.html", keys: [] }];
+  const docs = list.map(p => ({ file: p.file, doc: new DOMParser().parseFromString(localise(pageHtml(p), p, list), "text/html") }));
+  const urls = [...new Set(docs.flatMap(x => [...x.doc.querySelectorAll("img")].map(i => i.getAttribute("src"))).filter(u => /^https?:/i.test(u)))];
+  const files = [], local = new Map(); let total = 0, done = 0;
+  const queue = urls.slice(0, MAX_IMAGES);
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let url; (url = queue.shift());) {
+      const got = await getImage(url);
+      say(`Saving images… ${++done}`);
+      if (!got || total + got.blob.size > MAX_TOTAL) continue;
+      total += got.blob.size;
+      const name = `images/${files.length + 1}.${got.ext}`;
+      local.set(url, name); files.push([name, null]);
+      files.find(f => f[0] === name)[1] = new Uint8Array(await got.blob.arrayBuffer());
+    }
+  }));
+  for (const { file, doc } of docs) {
+    doc.querySelectorAll("img").forEach(i => { const n = local.get(i.getAttribute("src")); if (n) i.setAttribute("src", n); });
+    files.push([file, new TextEncoder().encode("<!doctype html>\n" + doc.documentElement.outerHTML)]);
+  }
+  return { files, images: urls.length, saved: local.size };
+}
+const imageNote = b => b.images > b.saved ? ` ${b.images - b.saved} of ${b.images} images could not be saved and still load from the old site.` : b.saved ? ` All ${b.saved} images are included.` : "";
+async function working(task) {
+  $("dl").disabled = $("pub").disabled = true;
+  try { await task(); } catch (e) { say(e.message, true); }
+  $("dl").disabled = $("pub").disabled = false;
+}
+const download = () => working(async () => {
+  const built = await buildSite();
   let blob, name = "index.html";
-  if (pages.length > 1) {
-    if (!window.JSZip) return say("The ZIP tool did not load. Check your connection and reload.", true);
-    const zip = new JSZip();
-    pages.forEach(p => zip.file(p.file, localise(pageHtml(p), p)));
+  if (built.files.length > 1) {
+    if (!window.JSZip) throw new Error("The ZIP tool did not load. Check your connection and reload.");
+    const zip = new JSZip(); built.files.forEach(([n, data]) => zip.file(n, data));
     blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" }); name = "vani-site.zip";
-  } else blob = new Blob([output.replaceAll('href="about:srcdoc#', 'href="#')], { type: "text/html" });
+  } else blob = new Blob([built.files[0][1]], { type: "text/html" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  say("Downloaded." + imageNote(built));
+});
+
+/* ---------- publish to Surge, through the Dropz Worker ---------- */
+function tarOf(list) { // minimal USTAR, as in Dropz; Surge strips the first folder
+  const enc = new TextEncoder(), parts = [];
+  for (const [name, data] of list) {
+    const h = new Uint8Array(512), put = (o, s) => h.set(enc.encode(s), o), oct = (o, n, l) => put(o, n.toString(8).padStart(l - 1, "0") + "\0");
+    put(0, "project/" + name); oct(100, 0o644, 8); oct(108, 0, 8); oct(116, 0, 8); oct(124, data.length, 12); oct(136, Math.floor(Date.now() / 1000), 12);
+    put(148, "        "); h[156] = 48; put(257, "ustar\0" + "00");
+    put(148, h.reduce((s, b) => s + b, 0).toString(8).padStart(6, "0") + "\0 ");
+    parts.push(h, data, new Uint8Array((512 - data.length % 512) % 512));
+  }
+  parts.push(new Uint8Array(1024));
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+const slugify = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 38).replace(/-+$/, "");
+const saved = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch { return ""; } };
+async function dropz(path, options) {
+  try { return await fetch(DROPZ + path, options); } catch { throw new Error("Could not reach the publishing server."); }
+}
+const publish = () => working(async () => {
+  const slug = slugify($("slug").value), token = $("stoken").value.trim();
+  $("slug").value = slug; $("live").textContent = "";
+  if (!$("rights").checked) throw new Error("Tick the box to confirm you may publish this content.");
+  if (slug.length < 3) throw new Error("Choose a page name of at least 3 characters.");
+  if (!token) throw new Error("Add your Surge token, or get a free one below.");
+  if (!window.pako) throw new Error("The publishing tool did not load. Check your connection and reload.");
+  saved("dz_surge", token);
+  const built = await buildSite();
+  say("Publishing…");
+  const fd = new FormData();
+  fd.set("slug", slug); fd.set("token", token); fd.set("fileCount", built.files.length); fd.set("projectSize", built.files.reduce((n, f) => n + f[1].length, 0));
+  fd.set("archive", new Blob([pako.gzip(tarOf(built.files))], { type: "application/gzip" }), "site.tar.gz");
+  const r = await dropz("/api/publish-surge", { method: "POST", body: fd });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Publishing failed (" + r.status + ").");
+  const events = (await r.text()).split("\n").flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+  const err = events.find(e => e.type === "error");
+  if (err || !events.some(e => e.type === "info")) throw new Error(err?.error?.message || err?.message || "Surge did not confirm the publish.");
+  const url = `https://${slug}.surge.sh`;
+  $("live").innerHTML = `Live: <a href="${url}" target="_blank" rel="noopener">${url}</a>`;
+  say("Published." + imageNote(built));
+});
+async function getToken() {
+  const email = $("semail").value.trim(), password = $("spass").value;
+  if (!email || !password) return say("Type your email and a new Surge password first.", true);
+  try {
+    const r = await dropz("/api/surge-token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.token) throw new Error(d.error || "Could not get a token.");
+    $("stoken").value = d.token; saved("dz_surge", d.token); $("spass").value = "";
+    say(d.verified ? "Token saved." : "Token saved. Click the link Surge emailed you (check Spam), or sites expire after 90 minutes.");
+  } catch (e) { say(e.message, true); }
 }
 
 /* ---------- app ---------- */
@@ -603,13 +726,14 @@ async function rewrite(id) {
   } catch (e) { if (id === job) { $("copy").checked = false; say(e.message, true); } }
 }
 function redesign(html, url) {
-  pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("dl").textContent = "Download";
+  pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
   content = c; design = better = null; theme = "bento"; const id = ++job;
   siteUrl = url; $("site").hidden = !url;
   if (url) pages = [{ keys: [pageKey(url)], content: c, file: "index.html" }];
   $("out").hidden = false; show();
+  $("slug").value = slugify(c.site) || "my-site";
   const shown = new DOMParser().parseFromString(output, "text/html").body;
   shown.querySelectorAll("*").forEach(e => e.append(" "));
   const have = new Set((shown.textContent.toLowerCase().match(/[\p{L}\p{N}]+/gu)) || []);
@@ -647,6 +771,9 @@ $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !bet
 const device = m => { $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
 $("mob").onclick = () => device(true); $("desk").onclick = () => device(false); device(false);
 $("dl").onclick = download;
+$("pub").onclick = publish;
+$("getToken").onclick = getToken;
+$("stoken").value = saved("dz_surge");
 $("site").onclick = () => wholeSite(job);
 $("pages").onchange = show;
 // full page opens inside a sandboxed frame so content from another site never runs as this app
