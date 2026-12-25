@@ -112,7 +112,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <h3>Privacy and permission</h3>
 <ul><li>Only redesign sites you own or have permission to use.</li>
 <li>The page text goes to Cloudflare Workers AI only when you use AI design or improve the copy.</li>
-<li>If Vani cannot read a page, it asks the free r.jina.ai reader, which receives the address you typed.</li></ul>
+<li>If Vani cannot read a page, or a .com answers in Spanish, it asks the free r.jina.ai reader, which receives the address you typed.</li></ul>
 </div></div></dialog>
 <p class="sub">Paste any web page. Get the same content in a completely new design.</p>
 <form id="f">
@@ -156,7 +156,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 17.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 18.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1205,12 +1205,21 @@ async function viaReader(url) {
   if (!r.ok) throw new Error(r.status === 429 ? "The backup reader is busy. Wait a minute and try again." : "The page could not be opened (" + r.status + ").");
   return { html: await r.text(), url };
 }
+/* the typed address does not itself ask for Spain or Spanish */
+function international(url) { try { const u = new URL(url); return !/\.es$/i.test(u.hostname) && !/^es\./i.test(u.hostname) && !/\/es([-_][a-z]{2})?(\/|$)/i.test(u.pathname); } catch { return false; } }
+const spanish = p => /<html[^>]*\slang\s*=\s*["']?es\b/i.test(p.html) || !international(p.url);
 // our Worker first; the backup reader if it fails or the page is nearly empty without JavaScript
 async function read(url) {
   let first = null;
   try { first = await viaWorker($("worker").value.trim().replace(/\/+$/, "") || WORKER, url); } catch {}
   const amount = p => words(extract(p.html, p.url).blocks.map(b => b.text || b.label || "").join(" "));
-  if (first && amount(first) >= 40) return first;
+  /* a .com that answers in Spanish has usually sent us to its Spain version: the backup reader visits from outside Spain */
+  if (first && amount(first) >= 40) {
+    if (!(international(url) && spanish(first))) return first;
+    say("Looking for the international version…");
+    try { const other = await viaReader(url); if (!spanish(other) && amount(other) >= 40) return other; } catch {}
+    return first;
+  }
   say("Trying the backup reader…");
   try {
     const second = await viaReader(url);
@@ -1462,7 +1471,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 17.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 17.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 18.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 18.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -1506,7 +1515,7 @@ const ES_MSG = [
   [/Use 3-40 lowercase letters, numbers or hyphens for the page name\./, "Usa de 3 a 40 minúsculas, números o guiones en el nombre."], [/The site is too large\. Remove some files\./, "El sitio es demasiado grande. Quita algunos archivos."],
   [/Too many (tries|publishes)\. Wait 10 minutes\./, "Demasiados intentos. Espera 10 minutos."], [/The server had a problem\. Try again\./, "El servidor tuvo un problema. Inténtalo de nuevo."], [/Bad request\./, "Petición no válida."],
   [/The Vani Worker could not read that page\./, "El Worker de Vani no pudo leer esa página."], [/The backup reader is busy\. Wait a minute and try again\./, "El lector de respaldo está ocupado. Espera un minuto y vuelve a intentarlo."],
-  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/Trying the backup reader…/, "Probando el lector de respaldo…"],
+  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/Looking for the international version…/, "Buscando la versión internacional…"], [/Trying the backup reader…/, "Probando el lector de respaldo…"],
   [/That address is not allowed\./, "Esa dirección no está permitida."], [/The site answered (\d+)/, "El sitio respondió $1"], [/That link is not a web page\./, "Ese enlace no es una página web."], [/That file is too big\./, "Ese archivo es demasiado grande."], [/Could not reach that site\./, "No se pudo acceder a ese sitio."],
   [/No readable content found\. Try pasting the HTML instead\./, "No se encontró contenido legible. Prueba a pegar el HTML."], [/Ready\./, "Listo."],
   [/Could not connect\. Check the address, or paste the HTML instead\./, "No se pudo conectar. Revisa la dirección o pega el HTML."],
@@ -1535,7 +1544,7 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <h3>Privacidad y permisos</h3>
 <ul><li>Rediseña solo sitios que sean tuyos o que tengas permiso para usar.</li>
 <li>El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos.</li>
-<li>Si Vani no puede leer una página, se la pide al lector gratuito r.jina.ai, que recibe la dirección que has escrito.</li></ul>`;
+<li>Si Vani no puede leer una página, o un .com responde en español, se la pide al lector gratuito r.jina.ai, que recibe la dirección que has escrito.</li></ul>`;
 /* remember the English of every fixed text and attribute once, before anything changes */
 const FIXED = [];
 (() => {
