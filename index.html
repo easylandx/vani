@@ -184,6 +184,17 @@ function contacts(doc, base) {
   return { social: [...social.values()], whatsapp };
 }
 
+function mobileNumber(doc, lang) {
+  const tels = [...doc.querySelectorAll('a[href^="tel:"]')].map(a => a.getAttribute("href"));
+  const parts = [...doc.body.querySelectorAll("*")].flatMap(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent));
+  for (const t of tels.concat(parts, doc.body.textContent)) {
+    for (const [, prefix, number] of t.matchAll(/(?<![\d+])((?:\+|00)34[\s.\u00a0-]*)?([67](?:[\s.\u00a0-]?\d){8})(?![\d])/g)) {
+      if (prefix || /^es|^ca|^gl|^eu/i.test(lang)) return "34" + number.replace(/\D/g, "");
+    }
+  }
+  return "";
+}
+
 function extract(html, pageUrl) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const base = safeUrl(doc.querySelector("base[href]")?.getAttribute("href"), pageUrl) || pageUrl;
@@ -193,6 +204,8 @@ function extract(html, pageUrl) {
   const lang = doc.documentElement.lang || "en";
   const { social, whatsapp } = contacts(doc, base);
   doc.body.querySelectorAll(JUNK).forEach(e => e.remove());
+  doc.body.querySelectorAll("script,style,noscript,template").forEach(e => { if (e.tagName !== "STYLE") e.remove(); });
+  const mobile = mobileNumber(doc, lang);
   const bg = backgrounds(doc);
 
   function flush(kind = "p") {
@@ -302,7 +315,7 @@ function extract(html, pageUrl) {
   const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
   const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
   const keep = blocks.filter(b => !(b.type === "link" && (repeated(b) || share(b.href))));
-  return { social, whatsapp, title, h1, desc: meta("description") || meta("og:description"), lang: doc.documentElement.lang || "en",
+  return { social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: meta("description") || meta("og:description"), lang: doc.documentElement.lang || "en",
     site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l)), foot: uniq(foot).filter(l => !repeated(l)), hero, color, base };
 }
 
@@ -538,27 +551,50 @@ function short(text, max) {
   for (const part of t.match(/[^.!?]+[.!?]+(\s|$)/g) || []) { if ((out + part).length > max) break; out += part; }
   return out.trim() || t.slice(0, max).replace(/\s+\S*$/, "") + "…";
 }
+const SIZES = new Map();
+function photo(b) {
+  if (!b || isLogo(b) || /\.(svg|gif|png)(\?|$)|^data:image\/(svg|gif|png)/i.test(b.src) || /icon|ilustra|illustra|dibujo|vector|banner-?texto/i.test(b.alt + " " + b.src.split("/").pop())) return false;
+  const size = SIZES.get(b.src);
+  return !size || (size[0] >= 600 && size[1] >= 350 && size[0] / size[1] < 3);
+}
+// measured here because the finished page runs no scripts
+async function measure(c) {
+  const list = c.blocks.filter(b => b.type === "img").map(b => b.src).concat(c.hero || []).filter(src => !SIZES.has(src)).slice(0, 40);
+  await Promise.all(list.map(src => new Promise(done => {
+    const i = new Image(), timer = setTimeout(done, 6000);
+    i.onload = () => { SIZES.set(src, [i.naturalWidth, i.naturalHeight]); clearTimeout(timer); done(); };
+    i.onerror = () => { clearTimeout(timer); done(); };
+    i.referrerPolicy = "no-referrer"; i.src = src;
+  })));
+}
+// "name 165€ name 205€" becomes a price list
+function prices(text) {
+  const rows = [...text.matchAll(/\s*([^€]{3,80}?)\s*(\d[\d.,]*\s?€)/g)].map(m => [clean(m[1]).replace(/^[.,;:–-]+\s*|\s*[:–-]+$/g, ""), m[2]]);
+  return rows.length >= 3 ? rows.slice(0, 6) : null;
+}
 function essentials(c, design) {
   const s = structure(c), list = units(s.groups);
+  const hero = [s.heroImg, ...c.blocks.filter(b => b.type === "img")].find(photo) || null;
   const items = list.flatMap((u, i) => u.flatMap(x => x.g.cards ? x.g.cards.map(k => ({ ...k, unit: i, under: u[0].g.title || "" })) : [{ ...x.g, unit: i, under: "" }]))
     .map((x, order) => {
       const text = x.blocks.filter(b => (b.type === "p" || b.type === "li") && words(b.text) > 3).map(b => b.text).join(" ");
-      const pic = x.blocks.find(b => b.type === "img" && !isLogo(b) && b.src !== s.heroImg?.src);
+      const pic = x.blocks.find(b => b.type === "img" && photo(b) && b.src !== hero?.src);
       const name = x.under + " " + x.title;
       const score = (pic ? 2 : 0) + (text ? 2 : 0) + (OFFER.test(name) ? 3 : 0) - (MINOR.test(name) ? 6 : 0) - (REVIEWS.test(name) ? 6 : 0) + (design?.keep?.includes(x.unit) ? 8 : 0);
       return { title: x.title, text, pic, score, order };
     });
   const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score).slice(0, 3).sort((a, b) => a.order - b.order);
-  const stats = [...new Set(c.blocks.map(b => b.text || "").filter(t => words(t) <= 8 && RESULT.test(t) && !/[€$£]/.test(t)))].slice(0, 3);
+  const stats = [...new Set(c.blocks.map(b => b.text || "").filter(t => words(t) <= 8 && RESULT.test(t) && !/[€$£]/.test(t) && !/(\d[\s.-]?){7}/.test(t)))].slice(0, 3);
   const said = c.blocks.find(b => b.type === "quote") || items.filter(x => REVIEWS.test(x.title) || offers.every(o => o.title !== x.title))
     .flatMap((x, n) => REVIEWS.test(x.title) ? [{ text: x.text }] : []).find(b => words(b.text) > 6);
   const links = c.blocks.flatMap(b => b.type === "link" ? [b] : b.links || []).concat(c.nav, c.foot).filter(l => l.href);
   const contact = [...new Map(links.filter(l => /^(mailto|tel):/i.test(l.href)).map(l => [l.href, { href: l.href, label: l.href.replace(/^(mailto|tel):/i, "").split("?")[0] }])).values()].slice(0, 2);
+  if (c.mobile && !contact.some(l => l.href.replace(/\D/g, "").endsWith(c.mobile.slice(2)))) contact.unshift({ href: "tel:+" + c.mobile, label: "+" + c.mobile });
   const legal = [...new Map(links.filter(l => LEGAL.test(l.label) && words(l.label) < 6).map(l => [l.href, l])).values()].slice(0, 4);
   const asked = links.find(l => /contact|reserv|book|compra|shop|presupuesto|quote|cita|pide|order/i.test(l.label) && !LEGAL.test(l.label));
   let action = c.whatsapp ? { href: c.whatsapp, label: "WhatsApp" } : asked || contact[0] || s.cta;
   if (action && design?.action) action = { href: action.href, label: design.action };
-  return { s, offers, stats, said, contact, legal, action };
+  return { s, hero, offers, stats, said, contact, legal, action };
 }
 function focus(c, key, design) {
   const ai = key === "ai" && design, e = essentials(c, ai ? design : null);
@@ -568,7 +604,7 @@ function focus(c, key, design) {
   const title = ai && design.headline ? design.headline : short(c.title, 90);
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
-  const hero = e.s.heroImg;
+  const hero = e.hero;
   return `<!doctype html>
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
@@ -585,7 +621,8 @@ h1,h2{font-family:var(--h);text-wrap:balance;margin:0}h1{font-size:clamp(2.6rem,
 .big{margin-top:clamp(40px,7vw,80px);aspect-ratio:16/9}
 .stats{display:flex;flex-wrap:wrap;gap:32px 64px;justify-content:center;padding-block:clamp(56px,8vw,96px) 0;text-align:center}.stats b{font:700 clamp(1.8rem,4.5vw,3.2rem)/1.1 var(--h);color:var(--ac)}
 .offer{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px;align-items:center;padding-top:clamp(72px,11vw,140px)}
-.offer:nth-of-type(even) img{order:2}.offer img{aspect-ratio:4/3}.offer p{color:var(--mut);margin:16px 0 0}
+.offer:nth-of-type(even) img{order:2}.offer img{aspect-ratio:4/3}.offer p{color:var(--mut);margin:16px 0 0}.offer>:only-child{max-width:640px;width:100%;margin-inline:auto}
+.offer ul{list-style:none;padding:0;margin:20px 0 0}.offer li{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid color-mix(in srgb,var(--fg) 14%,transparent)}.offer li b{white-space:nowrap;color:var(--ac)}
 blockquote{margin:0;padding-top:clamp(72px,11vw,140px);font:500 clamp(1.5rem,3.4vw,2.3rem)/1.3 var(--h);text-align:center;text-wrap:balance}
 .end{margin-top:clamp(72px,11vw,140px);padding:clamp(40px,8vw,88px) 24px;border-radius:36px;text-align:center;background:color-mix(in srgb,var(--ac) 12%,var(--bg))}
 footer{padding-block:40px 110px;text-align:center;font-size:.85rem;color:var(--mut)}footer a{display:inline-block;margin:4px 10px}
@@ -596,7 +633,7 @@ footer{padding-block:40px 110px;text-align:center;font-size:.85rem;color:var(--m
 <main>
 <section class="hero"><h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}
-${e.offers.map(o => `<section class="offer">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}</div></section>`).join("\n")}
+${e.offers.map(o => `<section class="offer">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${prices(o.text) ? `<ul>${prices(o.text).map(([n, v]) => `<li><span>${esc(n)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}</div></section>`).join("\n")}
 ${e.said ? `<blockquote>${esc(short(e.said.text, 220))}</blockquote>` : ""}
 ${go ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}</section>` : ""}
 </main>
@@ -965,6 +1002,7 @@ function redesign(html, url) {
   siteUrl = url; $("site").hidden = !url;
   if (url) pages = [{ keys: [pageKey(url)], content: c, file: "index.html" }];
   $("out").hidden = false; show();
+  measure(c).then(() => { if (id === job) show(); });
   $("slug").value = slugify(c.site) || "my-site";
   direct(id).then(() => { if (id === job && $("copy").checked) return rewrite(id); });
 }
