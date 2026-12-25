@@ -81,6 +81,7 @@ html[lang=es] main:has(#out[hidden])::after{content:"Tu nuevo diseño aparece aq
 #histB{position:absolute;right:6px;top:50%;translate:0 -50%;width:40px;height:40px;padding:0;border:0;background:none;font-size:1.1rem}
 #hist{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;margin:0;padding:6px;list-style:none;max-height:min(340px,55vh);overflow:auto;background:#fff;border:1px solid #9fe3e8;border-radius:14px;box-shadow:0 12px 30px #063b4033}
 #hist button{display:block;width:100%;border:0;border-radius:8px;padding:8px 10px;text-align:left;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hist li{display:flex;align-items:center;gap:4px}#hist button.del{width:36px;flex:none;text-align:center;color:#b3261e}
 #hist button:hover,#hist button[aria-current=true]{background:#e0fbff}#hist .clear{color:#b3261e}#hist .empty{padding:8px 10px;color:#3f6b70}
 #gocol{position:relative;display:inline-block}#arrows{position:absolute;top:calc(100% + 10px);left:0;right:0;display:flex;gap:6px}
 #arrows button{flex:1;padding:0;height:36px;font-size:1.15rem;line-height:1}#arrows button:disabled{cursor:default;opacity:.4}
@@ -98,6 +99,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <p class="intro">Paste the address of a web page and Vani shows the same content in a completely new design.</p>
 <h3>Redesign a page</h3>
 <ul><li>Type the address and tap <b>Redesign it</b>.</li>
+<li>Keyboard: <b>←</b> and <b>→</b> browse, <b>D</b> tries another design. <b>×</b> in the list removes one site.</li>
 <li><b>Paste a list of websites</b> picks the addresses out of any text. Step through them with <b>→</b>; tap <b>Try another design</b> for an AI design.</li>
 <li>Every address you enter is saved in this browser. Pick one with <b>▾</b>, or step through them with <b>←</b> and <b>→</b>.</li>
 <li>If the site blocks readers, open <b>Paste HTML instead</b> and paste the page source.</li>
@@ -161,7 +163,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 20.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 21.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1308,6 +1310,7 @@ async function run(job) {
 }
 $("f").onsubmit = e => {
   e.preventDefault();
+  $("url").blur(); /* so the arrow keys browse straight away */
   let v = $("url").value.trim();
   if (v && !/^https?:\/\//i.test(v)) v = "https://" + v;
   try { if (!new URL(v).hostname.includes(".")) throw 0; } catch { return say("Type a website address, like example.com", true); }
@@ -1358,6 +1361,9 @@ const NAV = (whole) => `<script>(${(site, whole) => {
     try { const u = new URL(h); own = !!site && /^https?:$/.test(u.protocol) && u.hostname === site && !/\.(jpe?g|png|gif|webp|svg|pdf|zip)$/i.test(u.pathname); } catch {}
     if (own) { e.preventDefault(); parent.postMessage({ vgo: h }, "*"); }
   });
+  if (whole) addEventListener("keydown", e => {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target.closest?.("input,textarea,select")) parent.postMessage({ vkey: e.key }, "*");
+  });
   if (whole) new ResizeObserver(() => parent.postMessage({ vh: Math.ceil(document.body.getBoundingClientRect().height) }, "*")).observe(document.body);
 }})(${JSON.stringify(siteHost()).replace(/</g, "\\u003c")},${whole})<\/script>`;
 // nothing scrolls in the whole-page view, so scroll effects are finished at once
@@ -1382,6 +1388,7 @@ let full = null;
 addEventListener("message", e => {
   if (e.source !== $("pv").contentWindow || !e.data) return;
   if (e.data.vh > 0 && Math.abs(e.data.vh - pageH) > 2) { pageH = e.data.vh; fit(); }
+  if (typeof e.data.vkey === "string") return void shortcut(e.data.vkey);
   if (typeof e.data.vgo === "string") go(e.data.vgo);
 });
 const device = m => { devW = m ? 390 : 1280; devH = m ? 740 : 800; pageH = 0; if (output) show(); fit(); $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
@@ -1431,7 +1438,7 @@ function syncHist() {
   $("prev").disabled = i < 0 ? !past.length : i === 0;
   $("next").disabled = i < 0 || i === past.length - 1;
   $("hist").innerHTML = past.length
-    ? past.map((p, n) => `<li><button type="button" data-n="${n}" aria-current="${p.url === viewing}" title="${esc(p.url)}">${esc(shortUrl(p.url))}</button></li>`).reverse().join("") + `<li><button type="button" class="clear">${lang === "es" ? "Borrar historial" : "Clear history"}</button></li>`
+    ? past.map((p, n) => `<li><button type="button" data-n="${n}" aria-current="${p.url === viewing}" title="${esc(p.url)}">${esc(shortUrl(p.url))}</button><button type="button" class="del" data-x="${n}" aria-label="${lang === "es" ? "Quitar" : "Remove"} ${esc(shortUrl(p.url))}">×</button></li>`).reverse().join("") + `<li><button type="button" class="clear">${lang === "es" ? "Borrar historial" : "Clear history"}</button></li>`
     : `<li class="empty">${lang === "es" ? "Aún no hay webs guardadas." : "No websites yet."}</li>`;
 }
 const openList = open => { $("hist").hidden = !open; $("histB").setAttribute("aria-expanded", open); if (open) syncHist(); };
@@ -1479,9 +1486,29 @@ $("addList").onclick = () => {
   openPast(past.findIndex(p => p.url === first));
   listNote = `${added.length} websites added. Press → for the next one.` + (fresh.length > added.length ? ` ${fresh.length - added.length} left out: the history holds ${HMAX}.` : "");
 };
+function removePast(n) {
+  const [gone] = past.splice(n, 1); if (!gone) return;
+  savePast(); pageStore("readwrite", s => s.delete(gone.url));
+  if (gone.url !== viewing) return syncHist();
+  viewing = ""; ++pick; ++job; /* the site on screen was removed: show its neighbour */
+  if (past.length) openPast(Math.min(n, past.length - 1)); else { $("out").hidden = true; $("url").value = ""; say(""); $("go").disabled = $("goRaw").disabled = false; }
+  openList(true);
+}
+/* keyboard: ← → browse, D tries another design; never while typing or reading the help */
+function shortcut(key) {
+  if ($("help").open) return false;
+  const b = key === "ArrowLeft" ? $("prev") : key === "ArrowRight" ? $("next") : key.toLowerCase() === "d" && !$("out").hidden ? $("again") : null;
+  if (b) b.click();
+  return !!b;
+}
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.("input:not([type=checkbox]),textarea,select")) return;
+  if (shortcut(e.key)) e.preventDefault();
+});
 $("histB").onclick = () => openList($("hist").hidden);
 $("hist").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.className === "del") return removePast(+b.dataset.x);
   if (b.className !== "clear") return openPast(+b.dataset.n);
   past = []; viewing = ""; savePast(); pageStore("readwrite", s => s.clear()); syncHist(); openList(false);
 };
@@ -1513,7 +1540,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 20.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 20.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 21.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 21.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -1573,6 +1600,7 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <p class="intro">Pega la dirección de una página web y Vani muestra el mismo contenido con un diseño completamente nuevo.</p>
 <h3>Rediseña una página</h3>
 <ul><li>Escribe la dirección y toca <b>Rediseñar</b>.</li>
+<li>Teclado: <b>←</b> y <b>→</b> para navegar, <b>D</b> prueba otro diseño. <b>×</b> en la lista quita una web.</li>
 <li><b>Pegar una lista de webs</b> saca las direcciones de cualquier texto. Recórrelas con <b>→</b>; toca <b>Probar otro diseño</b> para un diseño con IA.</li>
 <li>Cada dirección que introduces se guarda en este navegador. Elige una con <b>▾</b> o recórrelas con <b>←</b> y <b>→</b>.</li>
 <li>Si el sitio bloquea a los lectores, abre <b>Pegar HTML</b> y pega el código de la página.</li>
