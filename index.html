@@ -749,7 +749,7 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 :focus-visible{outline:3px solid var(--ac);outline-offset:3px}.go{min-height:48px}${VISIT_CSS}.end .go{margin-right:12px}footer a{padding-block:10px;display:inline-block}
 .top{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 ${look.css(loud)}
-${SOC_CSS}.wa svg{width:22px;height:22px}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
+${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;aspect-ratio:auto!important}${one ? "" : "main .big,main .tile img{width:auto;max-width:100%;height:auto;max-height:min(70vh,560px);margin-inline:auto}"}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
