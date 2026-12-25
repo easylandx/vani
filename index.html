@@ -43,6 +43,7 @@ details{margin-top:12px;color:#3f6b70}summary{cursor:pointer}details>*:not(summa
 .opt{display:flex;gap:8px;align-items:center;margin-top:12px;color:#3f6b70}.opt input{width:auto}
 #pubBox{margin:0 0 12px}#pubBox input:not([type=checkbox]){margin-bottom:8px}#slug{flex:1;width:auto}#live a{color:#00707a}
 #changes{margin:0 0 12px}#changes li{margin:10px 0}#changes del{display:block;opacity:.6}#changes ins{display:block;text-decoration:none;color:#00707a}
+#source{margin:0 0 12px;overflow-wrap:anywhere}#source a{color:#00707a}
 .legal{color:#3f6b70;font-size:.85rem;margin-top:24px}
 #stage{background:#fff;border-radius:20px;padding:10px;display:flex;justify-content:center}
 iframe{border:0;border-radius:12px;background:#fff;height:75vh;width:100%}
@@ -91,9 +92,10 @@ iframe.mobile{width:390px;max-width:100%}
     <button type="button" class="main" id="pub">Publish</button>
     <p id="live"></p>
   </details>
-  <div id="stage"><iframe id="pv" sandbox="allow-popups" title="Redesigned website preview"></iframe></div>
+  <p id="source"></p>
+  <div id="stage"><iframe id="pv" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 9.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -197,7 +199,8 @@ function mobileNumber(doc, lang) {
 
 function extract(html, pageUrl) {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const base = safeUrl(doc.querySelector("base[href]")?.getAttribute("href"), pageUrl) || pageUrl;
+  pageUrl ||= doc.querySelector('link[rel="canonical"]')?.getAttribute("href") || doc.querySelector('meta[property="og:url"]')?.content || "";
+  const base = safeUrl(doc.querySelector("base[href]")?.getAttribute("href"), pageUrl) || safeUrl(pageUrl);
   const meta = n => doc.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content?.trim() || "";
   const blocks = [], nav = [], foot = [], seenImg = new Set();
   let text = "", links = [];
@@ -594,6 +597,9 @@ const origin = c => /^https?:/i.test(c.base || "") ? c.base : "";
 const back = (href, html, cls = "") => `<a ${cls ? `class="${cls}" ` : ""}data-original href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
 const brand = c => origin(c) ? back(origin(c), esc(c.site.slice(0, 40)), "brand") : esc(c.site.slice(0, 40));
 const domain = c => origin(c) ? new URL(origin(c)).hostname.replace(/^www\./, "") : "";
+const VISIT = { es: "Web original", ca: "Web original", fr: "Site original", de: "Originalseite", it: "Sito originale", pt: "Site original", en: "Original website" };
+const visit = c => origin(c) ? back(origin(c), (VISIT[c.lang.slice(0, 2).toLowerCase()] || VISIT.en) + " ↗", "visit") : "";
+const VISIT_CSS = ".visit{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1.5px solid currentColor;border-radius:99px;color:inherit;font-weight:700;font-size:.95rem;text-decoration:none}";
 const MORE = { es: "Ver más", ca: "Veure més", fr: "En savoir plus", de: "Mehr erfahren", it: "Scopri di più", pt: "Saber mais", en: "Learn more" };
 
 /* ---------- the four looks: one set of content, four skins ---------- */
@@ -668,11 +674,11 @@ blockquote{margin:0;padding-top:clamp(72px,11vw,128px);font:500 clamp(1.6rem,3.8
 .end{margin-top:clamp(72px,11vw,128px);padding-block:clamp(48px,8vw,96px);text-align:center;border-top:1px solid var(--line)}
 footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85rem;color:var(--mut)}footer a{margin-right:20px}
 .wa{position:fixed;z-index:21;right:16px;bottom:16px;padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:700;text-decoration:none}
-:focus-visible{outline:3px solid var(--ac);outline-offset:3px}.go{min-height:48px}footer a{padding-block:10px;display:inline-block}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}.go{min-height:48px}${VISIT_CSS}.end .go{margin-right:12px}footer a{padding-block:10px;display:inline-block}
 .top{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 ${look.css(loud)}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}}</style></head><body>
-<header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => back(l.href, esc(l.label))).join("")}</nav></div></header>
+<header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => back(l.href, esc(l.label))).join("")}</nav>${visit(c)}</div></header>
 <main>
 <section class="hero"><h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}
@@ -681,7 +687,7 @@ ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}${o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
 }).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, 220))}</blockquote>` : ""}
-${go ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}</section>` : ""}
+${go || origin(c) ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}<p>${visit(c)}</p></section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(c.social, e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
 ${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
@@ -714,8 +720,8 @@ function render(c, key, design) {
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
-<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}main .cards article.bare{background:none;border:0;backdrop-filter:none;padding:8px 0;grid-column:1/-1;color:var(--fg)}${extra}h1{font-size:clamp(2.8rem,9vw,7rem)}.wa{z-index:21}${craft("var(--ac)")}</style>${facts4bots(c)}</head><body>
-<header class="top"><b>${brand(c)}</b><nav>${menu.join("")}</nav></header>
+<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}main .cards article.bare{background:none;border:0;backdrop-filter:none;padding:8px 0;grid-column:1/-1;color:var(--fg)}${extra}h1{font-size:clamp(2.8rem,9vw,7rem)}.wa{z-index:21}${craft("var(--ac)")}${VISIT_CSS}</style>${facts4bots(c)}</head><body>
+<header class="top"><b>${brand(c)}</b><nav>${menu.join("")}</nav>${visit(c)}</header>
 <main>
 <div class="hero ${hero}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
 ${s.cta ? `<div class="btns">${btn(s.cta, "primary")}</div>` : ""}${intro}</div>${s.heroImg ? `<div>${img(s.heroImg, 'fetchpriority="high"')}</div>` : ""}</div>
@@ -1003,6 +1009,8 @@ function show() {
   const page = pages[+$("pages").value || 0];
   output = page ? pageHtml(page) : render(current(), theme, design);
   $("pv").srcdoc = output;
+  const from = (page?.content || current()).base;
+  $("source").innerHTML = /^https?:/i.test(from || "") ? `Original website: <a href="${esc(from)}" target="_blank" rel="noopener">${esc(from)}</a>` : "To link to the original website, type its address in the box above and redesign again.";
   const c = page?.content || current();
   const now = new DOMParser().parseFromString(output, "text/html").body;
   now.querySelectorAll("*").forEach(e => e.append(" "));
@@ -1088,7 +1096,7 @@ $("pages").onchange = show;
 // full page opens inside a sandboxed frame so content from another site never runs as this app
 $("open").onclick = () => {
   const w = window.open("", "_blank"); if (!w) return say("Allow pop-ups to open the full page.", true);
-  const f = w.document.createElement("iframe"); f.sandbox = "allow-popups"; f.srcdoc = output;
+  const f = w.document.createElement("iframe"); f.sandbox = "allow-popups allow-popups-to-escape-sandbox"; f.srcdoc = output;
   f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0"; w.document.title = content.title; w.document.body.append(f);
 };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
