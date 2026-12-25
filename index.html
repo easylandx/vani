@@ -7,7 +7,7 @@
 <meta name="description" content="Paste any web page. Vani shows the same content in a completely new design.">
 <link rel="canonical" href="https://easylandx.github.io/vani/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#0d0b14">
+<meta name="theme-color" content="#3df5ff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:image" content="https://easylandx.github.io/vani/og.png">
@@ -20,30 +20,30 @@
 <meta property="og:url" content="https://easylandx.github.io/vani/">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0d0b14;color:#f4f2fa;font:16px/1.5 system-ui,sans-serif}
+body{margin:0;background:linear-gradient(160deg,#f3ffd9,#e0fbff) fixed;color:#063b40;font:16px/1.5 system-ui,sans-serif}
 main{max-width:1180px;margin:0 auto;padding:32px 18px 60px}
 h1{font-size:clamp(2.2rem,7vw,4.2rem);line-height:1;letter-spacing:-.045em;margin:0 0 8px}
-h1 span{background:linear-gradient(90deg,#c6ff3d,#3df5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-p.sub{margin:0 0 22px;color:#aaa4bd}
+h1 span{color:#00808c}
+p.sub{margin:0 0 22px;color:#3f6b70}
 [hidden]{display:none!important}
 form,.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-input,textarea,select{font:inherit;color:inherit;background:#1a1626;border:1px solid #352e4a;border-radius:14px;padding:13px 16px;min-width:0;width:100%}
+input,textarea,select{font:inherit;color:inherit;background:#fff;border:1px solid #9fe3e8;border-radius:14px;padding:13px 16px;min-width:0;width:100%}
 select{width:auto;max-width:100%}
 #url{flex:1 1 260px;width:auto}
-button{font:inherit;font-weight:700;border:1px solid #352e4a;border-radius:99px;background:#1a1626;color:inherit;padding:11px 18px;cursor:pointer}
-button.main{background:#c6ff3d;color:#111;border-color:#c6ff3d}
-button[aria-pressed=true]{background:#fff;color:#111}
+button{font:inherit;font-weight:700;border:1px solid #9fe3e8;border-radius:99px;background:#fff;color:inherit;padding:11px 18px;cursor:pointer}
+button.main{background:linear-gradient(90deg,#c6ff3d,#3df5ff);color:#063b40;border-color:transparent}
+button[aria-pressed=true]{background:#3df5ff;color:#063b40}
 button:disabled{opacity:.5;cursor:wait}
-details{margin-top:12px;color:#aaa4bd}summary{cursor:pointer}details>*:not(summary){margin-top:10px}
-#status{min-height:24px;margin:14px 0}#status.err{color:#ff8a8a}
+details{margin-top:12px;color:#3f6b70}summary{cursor:pointer}details>*:not(summary){margin-top:10px}
+#status{min-height:24px;margin:14px 0}#status.err{color:#b3261e}
 #bar{justify-content:space-between;margin-bottom:12px}
 #stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none}
-#stats li{background:#1a1626;border-radius:14px;padding:8px 14px;color:#aaa4bd;font-size:.85rem}#stats b{display:block;color:#fff;font-size:1.25rem}
-.opt{display:flex;gap:8px;align-items:center;margin-top:12px;color:#aaa4bd}.opt input{width:auto}
-#pubBox{margin:0 0 12px}#pubBox input:not([type=checkbox]){margin-bottom:8px}#slug{flex:1;width:auto}#live a{color:#c6ff3d}
-#changes{margin:0 0 12px}#changes li{margin:10px 0}#changes del{display:block;opacity:.6}#changes ins{display:block;text-decoration:none;color:#c6ff3d}
-.legal{color:#7d7791;font-size:.85rem;margin-top:24px}
-#stage{background:#1a1626;border-radius:20px;padding:10px;display:flex;justify-content:center}
+#stats li{background:#fff;border-radius:14px;padding:8px 14px;color:#3f6b70;font-size:.85rem}#stats b{display:block;color:#063b40;font-size:1.25rem}
+.opt{display:flex;gap:8px;align-items:center;margin-top:12px;color:#3f6b70}.opt input{width:auto}
+#pubBox{margin:0 0 12px}#pubBox input:not([type=checkbox]){margin-bottom:8px}#slug{flex:1;width:auto}#live a{color:#00707a}
+#changes{margin:0 0 12px}#changes li{margin:10px 0}#changes del{display:block;opacity:.6}#changes ins{display:block;text-decoration:none;color:#00707a}
+.legal{color:#3f6b70;font-size:.85rem;margin-top:24px}
+#stage{background:#fff;border-radius:20px;padding:10px;display:flex;justify-content:center}
 iframe{border:0;border-radius:12px;background:#fff;height:75vh;width:100%}
 iframe.mobile{width:390px;max-width:100%}
 </style>
@@ -398,8 +398,7 @@ img{border-radius:6px}
 section.block,.cards article{animation:none!important}`;
 
 const THEMES = {
-  minimal: { name: "Minimal", font: "Inter:wght@400;500;600", css: `:root{--bg:#fff;--fg:#111;--card:transparent;--mut:#666;--ac:#111;--on:#fff;--line:#e8e8e8;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:10px}${MINIMAL}` },
-  dark: { name: "Minimal dark", font: "Inter:wght@400;500;600", css: `:root{--bg:#101010;--fg:#ededed;--card:transparent;--mut:#a0a0a0;--ac:#ededed;--on:#101010;--line:#2a2a2a;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:10px}${MINIMAL}` },
+  minimal: { name: "Minimal", font: "Inter:wght@400;500;600", css: `:root{--bg:#fff;--fg:#063b40;--card:transparent;--mut:#4a6b6e;--ac:#063b40;--on:#fff;--line:#e8e8e8;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:10px}${MINIMAL}` },
   bento: { name: "Bento", font: "Inter:wght@400;600;800", css: `
 :root{--bg:#f3f2ee;--fg:#141414;--card:#fff;--mut:#55554f;--ac:#5b3df5;--on:#fff;--f:Inter,system-ui,sans-serif;--h:var(--f);--r:28px}
 .hero{background:var(--card);border-radius:var(--r);padding:clamp(24px,5vw,64px)}
@@ -419,11 +418,11 @@ section.block.plain{grid-template-columns:1fr}
 .cards article{border-top:3px solid var(--fg);padding:16px 0}
 @media(max-width:700px){section.block{grid-template-columns:1fr}}` },
   neon: { name: "Neon", font: "Space+Grotesk:wght@400;500;700", css: `
-:root{--bg:#07060d;--fg:#f1efff;--card:#ffffff0d;--mut:#b3adcc;--ac:#c6ff3d;--on:#0b0b0b;--f:'Space Grotesk',system-ui,sans-serif;--h:var(--f);--r:22px}
-body{background:radial-gradient(60vw 50vh at 10% 0,#5b2bff55,transparent),radial-gradient(50vw 50vh at 100% 30%,#00d4ff33,transparent),var(--bg) fixed}
+:root{--bg:#f6fffd;--fg:#063b40;--card:#ffffffcc;--mut:#3f6b70;--ac:#00707a;--on:#fff;--f:'Space Grotesk',system-ui,sans-serif;--h:var(--f);--r:22px}
+body{background:radial-gradient(60vw 50vh at 10% 0,#c6ff3d66,transparent),radial-gradient(50vw 50vh at 100% 30%,#3df5ff55,transparent),var(--bg) fixed}
 h1{text-transform:uppercase}
 .hero{padding:clamp(40px,9vw,110px) 0}
-section.block,.cards article{background:var(--card);border:1px solid #ffffff1f;border-radius:var(--r);padding:clamp(22px,4vw,44px);backdrop-filter:blur(14px)}` }
+section.block,.cards article{background:var(--card);border:1px solid #9fe3e8;border-radius:var(--r);padding:clamp(22px,4vw,44px);backdrop-filter:blur(14px)}` }
 };
 
 const BASE_CSS = `
@@ -487,7 +486,8 @@ function palette(bg, accent) {
   if (!isHex(bg)) bg = "#f5f3ee";
   if (!isHex(accent)) accent = "#3b5bdb";
   // mid-tone backgrounds make poor reading, so push them light or dark
-  const L = lum(bg); if (L > .08 && L < .6) bg = mix(bg, L > .25 ? "#ffffff" : "#000000", .85);
+  // no dark backgrounds: tint anything darker towards white
+  while (lum(bg) < .7) bg = mix(bg, "#ffffff", .3);
   const fg = ink(bg), card = mix(bg, "#ffffff", fg === "#111111" ? .65 : .07);
   for (let i = 0; i < 20 && Math.min(ratio(accent, bg), ratio(accent, card)) < 4.5; i++) accent = mix(accent, fg, .1);
   return { bg, fg, card, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
