@@ -1208,7 +1208,20 @@ $("goRaw").onclick = () => run(async () => {
   let base = $("url").value.trim(); if (base && !/^https?:/i.test(base)) base = "https://" + base;
   redesign($("raw").value, base);
 });
-for (const [k, name] of [["ai", "AI design"], ...LOOKS.map(k => [k, STYLES[k].name]), ["minimal", "Everything on one page"]]) $("styles").add(new Option(name, k));
+// grouped by what a client wants; each look says who it suits
+const MENU = {
+  "Simple and fast": { editorial: "architecture, luxury", brutal: "startups, portfolios", swiss: "museums, B2B", duotone: "brands, events", eco: "non-profits, public services" },
+  "Tech and product": { bento: "products, many features", glass: "apps, finance", dark: "AI, developer tools", talk: "travel, bookings" },
+  "Warm and personal": { zine: "indie shops, culture", bio: "wellness, boutique hotels", collage: "musicians, streetwear", retro: "gaming, artists" },
+  "Motion and story": { kinetic: "agencies, festivals", scrolly: "launches, brand stories", playful: "creative agencies, shops" }
+};
+$("styles").add(new Option("AI design", "ai"));
+for (const [group, looks] of Object.entries(MENU)) {
+  const g = document.createElement("optgroup"); g.label = group;
+  for (const [k, suits] of Object.entries(looks)) g.append(new Option(`${STYLES[k].name} · ${suits}`, k));
+  $("styles").append(g);
+}
+$("styles").add(new Option("Everything on one page", "minimal"));
 $("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && !design) { $("styles").value = theme; return direct(job); } theme = k; show(); };
 $("again").onclick = () => direct(job);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
