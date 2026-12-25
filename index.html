@@ -469,9 +469,9 @@ blockquote{margin:16px 0;padding-left:18px;border-left:4px solid var(--ac);font-
 section.block>div,.cards article,.hero>div{min-width:0}
 table{border-collapse:collapse;width:100%;table-layout:fixed}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
 footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9rem}footer a{margin:0 8px}
-.wa{position:fixed;z-index:6;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:600;text-decoration:none;box-shadow:0 6px 20px #0003}
+.wa{position:fixed;z-index:6;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:600;text-decoration:none;}
 .social a{display:inline-block;margin:4px 10px}
-@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){section.block,.cards article{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 30%}@keyframes up{from{opacity:.15;transform:translateY(40px)}}}}`;
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){section.block,.cards article{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 30%}@keyframes up{from{transform:translateY(28px)}}}}`;
 
 // a heading and the card grids after it move together, so reordering never splits them
 function units(groups) {
@@ -499,8 +499,9 @@ function palette(bg, accent) {
   // no dark backgrounds: tint anything darker towards white
   if (lum(bg) < .7) bg = "#fbfdfc";
   const fg = ink(bg), card = mix(bg, "#ffffff", fg === "#111111" ? .65 : .07);
+  const loud = accent;
   for (let i = 0; i < 20 && Math.min(ratio(accent, bg), ratio(accent, card)) < 4.5; i++) accent = mix(accent, fg, .1);
-  return { bg, fg, card, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
+  return { bg, fg, card, loud, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
 }
 
 const FONTS = { "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
@@ -596,44 +597,66 @@ function essentials(c, design) {
   if (action && design?.action) action = { href: action.href, label: design.action };
   return { s, hero, offers, stats, said, contact, legal, action };
 }
+const svgUrl = body => `url("data:image/svg+xml,${encodeURIComponent(body)}")`;
+const GRAIN = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/></filter><rect width="160" height="160" filter="url(#n)" opacity=".5"/></svg>');
+const STROKE = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 16" preserveAspectRatio="none"><path d="M3 11C52 5 98 12 149 8s96-5 148 1" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/></svg>');
+// trend: a quiet page with one hand-made mark and nothing that traps the scroll
+const craft = loud => `
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:${GRAIN};opacity:.07;z-index:20}
+h1::after{content:"";display:block;width:min(100%,5.2em);height:.18em;margin-top:.1em;background:${loud};-webkit-mask:${STROKE} center/100% 100% no-repeat;mask:${STROKE} center/100% 100% no-repeat}
+.top{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid color-mix(in srgb,var(--fg) 12%,transparent)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.btn,.go{min-height:48px;box-shadow:none}footer a{display:inline-block;padding-block:10px}
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.tile,blockquote,.end{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}@keyframes rise{from{translate:0 28px}}}}`;
+// lets search engines and AI assistants read who this is
+const facts4bots = c => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: c.site, description: c.desc || undefined, telephone: c.mobile ? "+" + c.mobile : undefined, sameAs: c.social.length ? c.social.map(l => l.href) : undefined }).replace(/</g, "\\u003c")}<\/script>`;
+
 function focus(c, key, design) {
   const ai = key === "ai" && design, e = essentials(c, ai ? design : null);
-  const k = ai ? design.colors : palette("#fbfdfc", c.color || "#00707a");
+  const base = ai ? design.colors : palette("#fbfaf7", c.color || "#e8480c");
+  const k = ai ? { ...base, ...palette(mix(base.bg, "#fbfaf7", .7), base.loud) } : base;
+  const loud = base.loud, onLoud = ink(loud);
   const head = ai ? design.head : "Bricolage Grotesque", text = ai ? design.text : "DM Sans";
-  const fonts = [...new Set([head, text])].map(f => "family=" + FONTS[f]).join("&");
+  const fonts = [...new Set([head, text])].map(f => "family=" + (f === "Bricolage Grotesque" ? "Bricolage+Grotesque:opsz,wght@12..96,400..800" : FONTS[f])).join("&");
   const title = ai && design.headline ? design.headline : short(c.title, 90);
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
   const hero = e.hero;
   return `<!doctype html>
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
+<title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">${facts4bots(c)}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
-<style>:root{--bg:${k.bg};--fg:${k.fg};--ac:${k.ac};--on:${k.on};--mut:${k.mut};--h:'${head}',sans-serif;--f:'${text}',sans-serif}
+<style>:root{--bg:${k.bg};--fg:${k.fg};--ac:${k.ac};--mut:${k.mut};--line:color-mix(in srgb,${k.fg} 13%,transparent);--h:'${head}',sans-serif;--f:'${text}',sans-serif}
 *{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
-body{margin:0;overflow-x:clip;background:radial-gradient(90% 60% at 85% 0,color-mix(in srgb,var(--ac) 18%,transparent),transparent 70%),var(--bg);color:var(--fg);font:1.1rem/1.6 var(--f);overflow-wrap:anywhere}
-a{color:inherit}img{display:block;width:100%;object-fit:cover;border-radius:28px}
-header,main,footer{max-width:1080px;margin:0 auto;padding-inline:24px}
-.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:20px}.top nav{display:flex;flex-wrap:wrap;gap:14px;font-size:.9rem}
-h1,h2{font-family:var(--h);text-wrap:balance;margin:0}h1{font-size:clamp(2.6rem,9vw,6.5rem);line-height:.98;letter-spacing:-.045em}h2{font-size:clamp(1.7rem,4vw,2.9rem);line-height:1.08;letter-spacing:-.03em}
-.hero{padding-block:clamp(40px,9vw,110px) 0}.hero p{font-size:clamp(1.15rem,2.2vw,1.45rem);color:var(--mut);max-width:34em;margin:24px 0 0}
-.go{display:inline-block;margin-top:32px;padding:18px 32px;border-radius:99px;background:var(--ac);color:var(--on);font-weight:700;text-decoration:none;box-shadow:0 14px 34px color-mix(in srgb,var(--ac) 35%,transparent);transition:transform .2s}.go:hover{transform:translateY(-3px)}
+body{margin:0;overflow-x:clip;background:var(--bg);color:var(--fg);font:1.1rem/1.6 var(--f);overflow-wrap:anywhere}
+a{color:inherit}img{display:block;width:100%;object-fit:cover;border-radius:20px}
+main,footer,.in{max-width:1120px;margin:0 auto;padding-inline:24px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 70%,transparent)}.in{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:16px}.top nav{display:flex;flex-wrap:wrap;gap:14px;font-size:.9rem}
+h1,h2{font-family:var(--h);text-wrap:balance;margin:0;font-optical-sizing:auto}h1{font-size:clamp(3rem,11vw,8.5rem);font-weight:800;line-height:.94;letter-spacing:-.05em}h2{font-size:clamp(1.6rem,3.4vw,2.5rem);line-height:1.08;letter-spacing:-.03em}
+.hero{padding-block:clamp(48px,9vw,112px) 0}.hero p{font-size:clamp(1.15rem,2.2vw,1.45rem);color:var(--mut);max-width:34em;margin:28px 0 0}
+.go{display:inline-flex;align-items:center;margin-top:32px;padding:12px 30px;border-radius:99px;background:${loud};color:${onLoud};font-weight:700;text-decoration:none;border:1px solid var(--line);transition:translate .2s}.go:hover{translate:0 -2px}
 .big{margin-top:clamp(40px,7vw,80px);aspect-ratio:16/9}
-.stats{display:flex;flex-wrap:wrap;gap:32px 64px;justify-content:center;padding-block:clamp(56px,8vw,96px) 0;text-align:center}.stats b{font:700 clamp(1.8rem,4.5vw,3.2rem)/1.1 var(--h);color:var(--ac)}
-.offer{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px;align-items:center;padding-top:clamp(72px,11vw,140px)}
-.offer:nth-of-type(even) img{order:2}.offer img{aspect-ratio:4/3}.offer p{color:var(--mut);margin:16px 0 0}.offer>:only-child{max-width:640px;width:100%;margin-inline:auto}
-.offer ul{list-style:none;padding:0;margin:20px 0 0}.offer li{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid color-mix(in srgb,var(--fg) 14%,transparent)}.offer li b{white-space:nowrap;color:var(--ac)}
-blockquote{margin:0;padding-top:clamp(72px,11vw,140px);font:500 clamp(1.5rem,3.4vw,2.3rem)/1.3 var(--h);text-align:center;text-wrap:balance}
-.end{margin-top:clamp(72px,11vw,140px);padding:clamp(40px,8vw,88px) 24px;border-radius:36px;text-align:center;background:color-mix(in srgb,var(--ac) 12%,var(--bg))}
-footer{padding-block:40px 110px;text-align:center;font-size:.85rem;color:var(--mut)}footer a{display:inline-block;margin:4px 10px}
-.wa{position:fixed;right:16px;bottom:16px;padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:700;text-decoration:none;box-shadow:0 6px 20px #0003}
-@media(max-width:700px){.offer:nth-of-type(even) img{order:0}.big{aspect-ratio:4/5}}
-</style></head><body>
-<header class="top"><b>${esc(c.site.slice(0, 40))}</b><nav></nav></header>
+.stats{display:flex;flex-wrap:wrap;gap:24px 72px;margin-top:clamp(56px,8vw,96px);padding-block:28px;border-block:1px solid var(--line)}.stats b{font:700 clamp(1.8rem,4.5vw,3.2rem)/1.1 var(--h)}
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:clamp(56px,9vw,112px)}
+.tile{grid-column:span var(--n);display:flex;flex-direction:column;gap:24px;padding:clamp(20px,3vw,36px);border:1px solid var(--line);border-radius:28px;background:linear-gradient(160deg,#ffffffcc,#ffffff55);box-shadow:inset 0 1px 0 #fff}
+.tile:first-child:nth-last-child(n+2){background:color-mix(in srgb,${loud} 12%,#fff)}
+.tile p{color:var(--mut);margin:14px 0 0}.tile img{aspect-ratio:4/3}
+@media(min-width:800px){.tile.wide:has(img){display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px}}
+@media(max-width:799px){.tile{grid-column:1/-1}.big{aspect-ratio:4/5}}
+.tile ul{list-style:none;padding:0;margin:20px 0 0}.tile li{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}.tile li b{white-space:nowrap;color:var(--ac)}
+blockquote{margin:0;padding-top:clamp(72px,11vw,128px);font:500 clamp(1.6rem,3.8vw,2.8rem)/1.25 var(--h);letter-spacing:-.02em;text-wrap:balance}
+.end{margin-top:clamp(72px,11vw,128px);padding-block:clamp(48px,8vw,96px);text-align:center;border-top:1px solid var(--line)}
+footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85rem;color:var(--mut)}footer a{margin-right:20px}
+.wa{position:fixed;z-index:21;right:16px;bottom:16px;padding:14px 20px;border-radius:99px;background:#25d366;color:#08240f;font-weight:700;text-decoration:none}
+${craft(loud)}</style></head><body>
+<header class="top"><div class="in"><b>${esc(c.site.slice(0, 40))}</b><nav></nav></div></header>
 <main>
 <section class="hero"><h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}
-${e.offers.map(o => `<section class="offer">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${prices(o.text) ? `<ul>${prices(o.text).map(([n, v]) => `<li><span>${esc(n)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}</div></section>`).join("\n")}
+${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
+  const list = prices(o.text), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
+  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li><span>${esc(name)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, 170))}</p>` : ""}</div></article>`;
+}).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, 220))}</blockquote>` : ""}
 ${go ? `<section class="end"><h2>${esc(c.site.slice(0, 40))}</h2>${go}</section>` : ""}
 </main>
@@ -668,7 +691,7 @@ function render(c, key, design) {
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
-<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}main .cards article.bare{background:none;border:0;backdrop-filter:none;padding:8px 0;grid-column:1/-1;color:var(--fg)}${extra}</style></head><body>
+<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}main .cards article.bare{background:none;border:0;backdrop-filter:none;padding:8px 0;grid-column:1/-1;color:var(--fg)}${extra}h1{font-size:clamp(2.8rem,9vw,7rem)}.wa{z-index:21}${craft("var(--ac)")}</style>${facts4bots(c)}</head><body>
 <header class="top"><b>${esc(c.site.slice(0, 40))}</b><nav>${menu.join("")}</nav></header>
 <main>
 <div class="hero ${hero}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
