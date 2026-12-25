@@ -93,7 +93,7 @@ iframe.mobile{width:390px;max-width:100%}
     <p id="live"></p>
   </details>
   <p id="source"></p>
-  <div id="stage"><iframe id="pv" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
+  <div id="stage"><iframe id="pv" sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
 </section>
 <p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 9.</p>
 </main>
@@ -524,7 +524,7 @@ function palette(bg, accent) {
   return { bg, fg, card, loud, ac: accent, on: ink(accent), mut: mix(fg, bg, .25) };
 }
 
-const FONTS = { "Anybody": "Anybody:wdth,wght@50..150,300..900", "Sora": "Sora:wght@400;600;800", "Pixelify Sans": "Pixelify+Sans:wght@400;700", "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
+const FONTS = { "Anybody": "Anybody:wdth,wght@50..150,300..900", "Sora": "Sora:wght@400;600;800", "Pixelify Sans": "Pixelify+Sans:wght@400;700", "Manrope": "Manrope:wght@400;700;800", "Archivo Black": "Archivo+Black", "Permanent Marker": "Permanent+Marker", "Special Elite": "Special+Elite", "Inter": "Inter:wght@400;600;800", "Fraunces": "Fraunces:wght@400;700", "Space Grotesk": "Space+Grotesk:wght@400;500;700", "Playfair Display": "Playfair+Display:wght@400;700",
   "Syne": "Syne:wght@600;800", "DM Serif Display": "DM+Serif+Display", "Bricolage Grotesque": "Bricolage+Grotesque:wght@400;800", "DM Sans": "DM+Sans:wght@400;700",
   "Source Serif 4": "Source+Serif+4:wght@400;700", "Nunito Sans": "Nunito+Sans:wght@400;700" };
 const oneOf = (v, list) => list.includes(v) ? v : list[0];
@@ -715,7 +715,28 @@ h1,h2{letter-spacing:0;line-height:1.1}h1{font-size:clamp(2.8rem,9vw,6.5rem)}
 .tile::before{content:"\\25A0  \\25A2  \\2715";grid-column:1/-1;margin:0 calc(-1 * clamp(20px,3vw,36px));padding:4px 10px;text-align:right;color:#fff;background:linear-gradient(90deg,#10207a,#3aa0e8);font:.85rem sans-serif}
 .bento,blockquote,.end{margin-top:24px}blockquote{padding:32px}img{border-radius:0}
 .go{border-radius:0;border:3px solid;border-color:#fff #333 #333 #fff}.go:active{border-color:#333 #fff #fff #333}
-.stats b{font-weight:400}` }
+.stats b{font-weight:400}` },
+  dark: { name: "Ambient dark", dark: true, bg: "#14161d", accent: "#8b7bff", head: "Sora", text: "Inter", css: loud => `
+body{background:radial-gradient(50vw 45vh at 12% 5%,color-mix(in srgb,${loud} 34%,transparent),transparent 70%),radial-gradient(45vw 50vh at 95% 55%,#1fb8c933,transparent 70%),var(--bg);background-attachment:fixed}
+body::after{content:"";position:fixed;inset:0;z-index:20;pointer-events:none;background:${GRAIN};opacity:.05}
+h1{font-size:clamp(2.6rem,8vw,6rem)}.tile,.tile:first-child:nth-last-child(n+2){background:#1d2029;box-shadow:0 0 48px color-mix(in srgb,${loud} 18%,transparent)}` },
+
+  talk: { name: "Conversational", ask: true, bg: "#f6f7fb", accent: "#3347c4", head: "Manrope", text: "Manrope", css: () => `
+.hero{text-align:center}.hero p{margin-inline:auto}.hero .go{margin-inline:auto}h1{font-size:clamp(2.4rem,6vw,4.6rem)}.big{margin-inline:auto}
+.ask{display:flex;gap:8px;max-width:680px;margin:32px auto 0;padding:8px;background:#fff;border:1px solid var(--line);border-radius:99px;box-shadow:0 12px 40px #1b2a6b1f}
+.ask input{flex:1;border:0;background:none;font:inherit;padding:0 16px;color:var(--fg)}.ask .go{margin:0;border:0;cursor:pointer;font:700 1rem var(--f)}
+.tile{background:#fff}.stats{justify-content:center}` },
+
+  bio: { name: "Organic biophilia", bg: "#f5ede0", accent: "#9c4a2a", head: "Fraunces", text: "Nunito Sans", css: () => `
+h1,h2{font-weight:400}h1{font-size:clamp(2.8rem,8vw,6rem);line-height:1.02}
+.tile,.tile:first-child:nth-last-child(n+2){background:#fffaf1;border:1px solid #9aab8a;border-radius:180px 180px 28px 28px;padding-top:88px;box-shadow:none;text-align:center}
+.tile:nth-child(even){background:#e3e8d8}.tile img{border-radius:12px}.go{border-radius:99px}
+.end{margin-top:96px;background:#dfe5d2;border:0;border-radius:50% 50% 0 0/90px 90px 0 0;padding-inline:24px}` },
+
+  playful: { name: "Playful physics", bg: "#f3f6ff", accent: "#e0246a", head: "Bricolage Grotesque", text: "DM Sans", css: () => `
+h1{font-size:clamp(2.8rem,9vw,7rem)}
+.bento{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:20px;padding:12px 4px 24px}.tile,.tile:first-child:nth-last-child(n+2){flex:0 0 min(85%,400px);scroll-snap-align:start;background:#fff}
+@media(prefers-reduced-motion:no-preference){.go,.soc a,.wa,.tile{transition:transform .5s cubic-bezier(.34,1.8,.5,1)}.go:hover,.soc a:hover,.wa:hover{transform:scale(1.08) rotate(-1.5deg)}.go:active{transform:scale(.94)}.tile:hover{transform:translateY(-8px) rotate(.6deg)}}` }
 };
 const LOOKS = Object.keys(STYLES);
 const ONE = { bg: "#ffffff", accent: "#0b6e63", head: "Inter", text: "Inter", css: () => `
@@ -739,12 +760,15 @@ function focus(c, key, design) {
   const look = one ? ONE : STYLES[ai ? design.style : key] || STYLES.bento;
   const base = ai ? design.colors : palette(look.bg, c.color || look.accent);
   const k = ai ? { ...base, ...palette(mix(base.bg, look.bg, .7), base.loud) } : base;
+  if (look.dark) Object.assign(k, { bg: look.bg, fg: "#eef0f6", mut: "#b4b9c9", ac: mix(base.loud, "#ffffff", .45) });
   const loud = base.loud, onLoud = ink(loud);
   const { head, text } = look;
   const fonts = [...new Set([head, text])].map(f => "family=" + (f === "Bricolage Grotesque" ? "Bricolage+Grotesque:opsz,wght@12..96,400..800" : FONTS[f])).join("&");
   const title = ai && design.headline ? design.headline : short(c.title, 90);
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
+  const phone = look.ask && /(?:wa\.me\/\+?|phone=\+?)(\d{6,})/.exec(c.whatsapp || "")?.[1], es = !/^en/i.test(c.lang);
+  const ask = phone ? `<form class="ask" action="https://wa.me/${phone}" method="get" target="_blank"><input name="text" list="ideas" required aria-label="${es ? "Tu mensaje" : "Your message"}" placeholder="${es ? "¿Qué estás buscando?" : "What are you looking for?"}"><datalist id="ideas">${e.offers.map(o => `<option value="${esc(o.title)}"></option>`).join("")}</datalist><button class="go">${es ? "Preguntar" : "Ask"}</button></form>` : "";
   const hero = e.hero;
   const PRICE = /preci|tarifa|price|pricing|€/i;
   // on WhatsApp the message names what was tapped
@@ -785,7 +809,7 @@ ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;a
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
-<section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
+<section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${ask || go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${look.ticker ? `<div class="ticker" aria-hidden="true"><div>${[1, 2].map(() => `<span>${esc((e.offers.length ? e.offers.map(o => short(o.title, 40)) : [short(c.site, 40)]).join(" \u2726 "))} \u2726</span>`).join("")}</div></div>` : ""}
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
