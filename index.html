@@ -110,15 +110,58 @@ function safeUrl(raw, base) {
 const SKIP = new Set("SCRIPT STYLE NOSCRIPT TEMPLATE SVG CANVAS INPUT SELECT TEXTAREA LINK META HEAD".split(" "));
 const BLOCK = new Set("ADDRESS ARTICLE ASIDE BLOCKQUOTE BODY BR DD DETAILS DIALOG DIV DL DT FIELDSET FIGCAPTION FIGURE FOOTER FORM H1 H2 H3 H4 H5 H6 HEADER HR LABEL LEGEND LI MAIN NAV OL P PRE SECTION SUMMARY TABLE TBODY TD TH THEAD TR UL".split(" "));
 
+// cookie banners, skip links, translate and back-to-top widgets, hidden metadata, cloned slides
+const JUNK = [
+  "#cmplz-cookiebanner-container", ".cmplz-cookiebanner", "#cmplz-manage-consent", ".cky-consent-container", ".cky-modal", ".cky-btn-revisit-wrapper",
+  "#cookie-law-info-bar", "#cookie-law-info-again", ".cli-modal", "#CybotCookiebotDialog", "#onetrust-consent-sdk", "#BorlabsCookieBox", "#cookie-notice",
+  "#moove_gdpr_cookie_info_banner", "#moove_gdpr_cookie_modal", ".cc-window", "[id*=cookie-banner]", "[class*=cookie-banner]", "[class*=cookie-consent]",
+  ".skip-link", ".screen-reader-text", ".rich-snippet-hidden", "#google_translate_element", "#google-language-translator", "#glt-translate-trigger", "#glt-footer",
+  ".gtranslate_wrapper", ".gt_float_switcher", ".weglot-container", ".trp-floating-switcher", "#toTop", ".to-top", ".et_pb_scroll_top", ".scroll-to-top",
+  ".swiper-slide-duplicate", ".slick-cloned", ".owl-item.cloned"
+].join(",");
+const LEFTOVER = /^(skip to (main )?content|translate\s*»?|(go|back|scroll) to top|saltar al contenido|ir al contenido|volver arriba)$|\{(title|vendor_count)\}/i;
+const ISO = /\b(\d{4})-(\d\d)-(\d\d)T\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?/g;
+function niceDates(t, lang) {
+  return t.replace(ISO, (all, y, m, d) => {
+    const date = new Date(+y, m - 1, +d);
+    try { return date.toLocaleDateString(lang || "en", { dateStyle: "long" }); } catch { return date.toLocaleDateString("en", { dateStyle: "long" }); }
+  });
+}
+const youtubeId = u => /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/.exec(u || "")?.[1] || "";
+const cssUrl = v => /url\(\s*["']?([^"')]+)/i.exec(v || "")?.[1] || "";
+
+// background pictures named in the element itself or in the page's own <style> blocks
+function backgrounds(doc) {
+  const found = new Map();
+  doc.querySelectorAll("style").forEach(st => {
+    for (const [, selector, rules] of st.textContent.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const url = cssUrl(/background(-image)?\s*:[^;]*url\([^;]*/i.exec(rules)?.[0]);
+      if (!url || /:(hover|before|after)/i.test(selector)) continue;
+      try { doc.body.querySelectorAll(selector.trim()).forEach(e => found.set(e, url)); } catch {}
+    }
+  });
+  doc.body.querySelectorAll("*").forEach(e => {
+    const url = cssUrl(/background(-image)?\s*:[^;]*url\([^;]*/i.exec(e.getAttribute("style") || "")?.[0])
+      || ["data-bg", "data-background", "data-background-image", "data-bg-image", "data-bg-url"].map(a => e.getAttribute(a)).find(Boolean);
+    if (url) found.set(e, cssUrl(url) || url);
+  });
+  return found;
+}
+
 function extract(html, pageUrl) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const base = safeUrl(doc.querySelector("base[href]")?.getAttribute("href"), pageUrl) || pageUrl;
   const meta = n => doc.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content?.trim() || "";
   const blocks = [], nav = [], foot = [], seenImg = new Set();
   let text = "", links = [];
+  const lang = doc.documentElement.lang || "en";
+  doc.body.querySelectorAll(JUNK).forEach(e => e.remove());
+  const bg = backgrounds(doc);
 
   function flush(kind = "p") {
-    const t = clean(text);
+    links = links.filter(l => !LEFTOVER.test(clean(l.label))).map(l => ({ ...l, label: niceDates(l.label, lang) }));
+    let t = niceDates(clean(text), lang);
+    if (LEFTOVER.test(t)) t = "";
     const linkText = links.map(l => l.label).join(" ");
     // a line made only of links becomes buttons; otherwise keep the sentence and its links
     if (links.length && words(linkText) >= words(t)) links.forEach(l => blocks.push({ type: "link", ...l }));
@@ -128,6 +171,16 @@ function extract(html, pageUrl) {
   function image(src, alt) {
     const u = safeUrl(src, base);
     if (u && !seenImg.has(u)) { seenImg.add(u); blocks.push({ type: "img", src: u, alt: alt || "" }); }
+  }
+  function video(href, poster, kind) {
+    flush(kind);
+    const id = youtubeId(href);
+    if (id || poster) {
+      image(id && !poster ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : poster, "Video");
+      const last = blocks[blocks.length - 1];
+      if (last?.type === "img" && href) last.href = href;
+    }
+    if (href) blocks.push({ type: "link", href, label: "▶ Watch the video" });
   }
   function walk(node, kind) {
     if (node.nodeType === 3) { text += node.textContent; return; }
@@ -139,13 +192,13 @@ function extract(html, pageUrl) {
       const into = tag === "NAV" ? nav : foot;
       node.querySelectorAll("a[href]").forEach(a => {
         const label = clean(a.textContent), href = safeUrl(a.getAttribute("href"), base);
-        if (label && href) into.push({ label, href });
+        if (label && href && !LEFTOVER.test(label)) into.push({ label, href });
       });
       const rest = node.cloneNode(true);
       rest.querySelectorAll("a[href],script,style,svg").forEach(e => e.remove());
       rest.querySelectorAll("*").forEach(e => e.append(" "));
-      const t = clean(rest.textContent);
-      if (words(t)) foot.push({ label: t, href: "" });
+      const t = niceDates(clean(rest.textContent), lang);
+      if (words(t) && !LEFTOVER.test(t)) foot.push({ label: t, href: "" });
       return;
     }
     if (tag === "IMG") {
@@ -156,10 +209,19 @@ function extract(html, pageUrl) {
       return;
     }
     if (tag === "IFRAME" || tag === "VIDEO" || tag === "AUDIO") {
-      const href = safeUrl(node.getAttribute("src") || node.querySelector("source")?.getAttribute("src"), base);
-      if (href) { flush(kind); blocks.push({ type: "link", href, label: tag === "AUDIO" ? "▶ Listen" : tag === "VIDEO" ? "▶ Watch the video" : "Open embedded content ↗" }); }
+      const source = node.querySelector("source");
+      const href = safeUrl(node.getAttribute("data-src") || node.getAttribute("data-lazy-src") || node.getAttribute("src") || source?.getAttribute("data-src") || source?.getAttribute("src"), base);
+      if (tag === "VIDEO" || (tag === "IFRAME" && youtubeId(href))) video(href, node.getAttribute("poster"), kind);
+      else if (href) { flush(kind); blocks.push({ type: "link", href, label: tag === "AUDIO" ? "▶ Listen" : "Open embedded content ↗" }); }
       return;
     }
+    if (bg.has(node) && tag !== "BODY") {
+      const url = bg.get(node);
+      if (!/^data:|\.svg(\?|$)/i.test(url)) { flush(kind); image(url, ""); }
+    }
+    const clip = node.getAttribute("data-youtube-video-id") || node.getAttribute("data-youtube-id") || node.getAttribute("videoid")
+      || youtubeId((node.getAttribute("data-settings") || node.getAttribute("data-video-url") || "").replace(/\\\//g, "/"));
+    if (/^[\w-]{11}$/.test(clip || "")) video(`https://www.youtube.com/watch?v=${clip}`, "", kind);
     if (tag === "A") {
       const href = safeUrl(node.getAttribute("href"), base);
       const hasBlocks = [...node.querySelectorAll("*")].some(e => BLOCK.has(e.tagName) || e.tagName === "IMG");
@@ -251,6 +313,9 @@ const img = (b, extra = 'loading="lazy"') => {
 // judged by the file name and description, before images are renamed for download
 const isLogo = b => /logo|marca|brand|sponsor|partner|client/i.test(b.alt + " " + (b.src.startsWith("data:") ? "" : b.src.split("/").pop()));
 
+const REVIEWS = /review|testimoni|opini|reseña|what .{0,30}say|dicen/i;
+const row = (cls, html) => `<div class="${cls} row" tabindex="0">${html}</div>`;
+
 function body(blocks) {
   let out = "", i = 0;
   const run = type => { const a = []; while (blocks[i]?.type === type) a.push(blocks[i++]); return a; };
@@ -261,7 +326,11 @@ function body(blocks) {
     else if (b.type === "img") {
       const logo = isLogo(b), g = [];
       while (blocks[i]?.type === "img" && isLogo(blocks[i]) === logo) g.push(blocks[i++]);
-      out += `<div class="${logo ? "logos" : "gallery n" + Math.min(g.length, 3)}">${g.map(x => img(x)).join("")}</div>`;
+      const pics = g.map(x => img(x)).join("");
+      out += logo && g.length > 6 ? row("logos", pics) : `<div class="${logo ? "logos" : "gallery n" + Math.min(g.length, 3)}">${pics}</div>`;
+    }
+    else if (b.type === "quote" && blocks[i + 2]?.type === "quote" && blocks[i + 1]?.type === "quote") {
+      out += row("quotes", run("quote").map(x => `<blockquote>${linkify(x.text, x.links)}</blockquote>`).join(""));
     }
     else {
       i++;
@@ -327,6 +396,11 @@ section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom
 .logos img{width:150px;height:84px;object-fit:contain;padding:10px;background:#fff;border-radius:12px}
 .logos>img:only-child,.logos>a:only-child img{width:auto;max-width:min(100%,360px);height:auto;max-height:140px}
 blockquote{margin:16px 0;padding-left:18px;border-left:4px solid var(--ac);font-size:1.3rem}
+section.block>div,.cards article,.hero>div{min-width:0}
+.row{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px}
+.logos.row>*{flex:0 0 auto;scroll-snap-align:start}
+.cards.row>article,.quotes.row>blockquote{flex:0 0 min(85%,340px);scroll-snap-align:start;animation:none}
+.quotes.row>blockquote{font-size:1.1rem;margin:0}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
 footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9rem}footer a{margin:0 8px}
 .sticky{position:fixed;z-index:6;right:16px;bottom:16px;max-width:calc(100% - 32px);box-shadow:0 10px 30px #0005;background:var(--ac);color:var(--on);border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -399,11 +473,11 @@ function render(c, key, design) {
   const t = THEMES[ai ? design.base : key];
   let list = units(s.groups);
   if (ai) list = design.order.map(i => list[i]).filter(Boolean);
-  const one = (g, n, i) => g.cards
-    ? `<div class="cards">${g.cards.map((x, m) => `<article id="s${n}-${m}"><h3>${linkify(x.title, x.links)}</h3>${body(x.blocks)}</article>`).join("")}</div>`
+  const one = (g, n, i, heading) => g.cards
+    ? `<div class="cards${g.cards.length > 3 && (REVIEWS.test(heading) || g.cards.every(x => x.blocks.some(b => b.type === "quote"))) ? ' row" tabindex="0' : ""}">${g.cards.map((x, m) => `<article id="s${n}-${m}"${x.blocks.length ? "" : ' class="bare"'}><h3>${linkify(x.title, x.links)}</h3>${body(x.blocks)}</article>`).join("")}</div>`
     : `<section class="block ${g.blocks.length ? "" : "plain"} ${ai && g.blocks.length ? "l-" + (design.layouts[i] || "card") : ""}" id="s${n}"><h2>${linkify(g.title, g.links)}</h2>${g.blocks.length ? `<div>${body(g.blocks)}</div>` : ""}</section>`;
   const order = ai ? design.order : list.map((_, i) => i);
-  const sections = list.map((u, k) => u.map(x => one(x.g, x.n, order[k])).join("\n")).join("\n");
+  const sections = list.map((u, k) => u.map(x => one(x.g, x.n, order[k], u[0].g.title || "")).join("\n")).join("\n");
   // the site's own menu, or one built from its section titles
   const menu = c.nav.length ? c.nav.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)
     : list.flat().map(({ g, n }) => g.title && words(g.title) < 7 ? `<a href="about:srcdoc#s${n}">${esc(g.title)}</a>` : "").filter(Boolean).slice(0, 6);
@@ -419,7 +493,7 @@ function render(c, key, design) {
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap">
-<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}${extra}</style></head><body>
+<style>${BASE_CSS}${t.css}main section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom:0}main .cards article.bare{background:none;border:0;backdrop-filter:none;padding:8px 0;grid-column:1/-1;color:var(--fg)}${extra}</style></head><body>
 <header class="top"><b>${esc(c.site.slice(0, 40))}</b><nav>${menu.join("")}</nav></header>
 <main>
 <div class="hero ${hero}"><div><h1>${esc(c.title)}</h1>${s.lead ? `<p class="lead">${linkify(s.lead.text, s.lead.links)}</p>` : c.desc ? `<p class="lead">${esc(c.desc)}</p>` : ""}
