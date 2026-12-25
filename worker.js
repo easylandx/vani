@@ -68,7 +68,7 @@ async function fetchPublic(url, accept) {
   for (let hop = 0; hop < 6; hop++) {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol) || PRIVATE.test(u.hostname) || u.port) return {};
-    r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "user-agent": "VaniBot/0.1 (+https://easylandx.github.io/vani/)", accept } });
+    r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "user-agent": "VaniBot/0.1 (+https://easylandx.github.io/vani/)", accept, "accept-language": "en-US,en;q=0.9" } });
     const to = r.headers.get("location");
     if (r.status < 300 || r.status > 399 || !to) break;
     url = new URL(to, u).href;
