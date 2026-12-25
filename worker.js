@@ -3,14 +3,14 @@
 // Deploy: Cloudflare > Workers & Pages > Create > name it "vani" > paste this file > Deploy.
 // Test:   https://vani.paniaguai.workers.dev/?whoami=1
 const ALLOWED = ["https://easylandx.github.io", "http://localhost:8000", "http://127.0.0.1:8000"];
-const MAX = 3 * 1024 * 1024;
+const MAX = 3 * 1024 * 1024, MAX_IMAGE = 6 * 1024 * 1024;
 
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|\[.*\]|127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i;
 const hits = new Map();
-function tooMany(ip) { // speed bump only (in memory, per isolate)
+function tooMany(ip, max) { // speed bump only (in memory, per isolate)
   const now = Date.now(), r = (hits.get(ip) || []).filter(t => now - t < 600000);
   r.push(now); if (hits.size > 5000) hits.clear(); hits.set(ip, r);
-  return r.length > 40;
+  return r.length > max;
 }
 
 /* ---------------- AI (Workers AI binding named "AI") ---------------- */
@@ -62,9 +62,23 @@ async function ai(task, req, env, fail, cors) {
   }
 }
 
+// follows redirects by hand so that every hop is checked
+async function fetchPublic(url, accept) {
+  let r;
+  for (let hop = 0; hop < 6; hop++) {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol) || PRIVATE.test(u.hostname) || u.port) return {};
+    r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "user-agent": "VaniBot/0.1 (+https://easylandx.github.io/vani/)", accept } });
+    const to = r.headers.get("location");
+    if (r.status < 300 || r.status > 399 || !to) break;
+    url = new URL(to, u).href;
+  }
+  return { r, url };
+}
+
 export default {
   async fetch(req, env) {
-    if (req.method === "GET" && new URL(req.url).searchParams.get("whoami") === "1") return Response.json({ ok: true, name: "vani", ai: !!env?.AI });
+    if (req.method === "GET" && new URL(req.url).searchParams.get("whoami") === "1") return Response.json({ ok: true, name: "vani", ai: !!env?.AI, images: true });
     const origin = req.headers.get("origin") || "";
     if (!ALLOWED.includes(origin)) return new Response("Forbidden", { status: 403 });
     const cors = { "access-control-allow-origin": origin, vary: "origin", "cache-control": "no-store" };
@@ -72,27 +86,22 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
     const task = req.method === "POST" && TASKS[new URL(req.url).pathname];
     if (req.method !== "GET" && !task) return fail("Not allowed", 405);
-    if (tooMany(req.headers.get("cf-connecting-ip") || "?")) return fail("Too many tries. Wait 10 minutes.", 429);
+    const img = new URL(req.url).pathname === "/img", ip = req.headers.get("cf-connecting-ip") || "?";
+    if (tooMany((img ? "img " : "") + ip, img ? 200 : 40)) return fail("Too many tries. Wait 10 minutes.", 429);
 
     if (task) return ai(task, req, env, fail, cors);
 
-    let url = new URL(req.url).searchParams.get("url") || "";
+    const isImg = new URL(req.url).pathname === "/img";
     try {
-      let r;
-      for (let hop = 0; hop < 6; hop++) { // follow redirects by hand so each hop is checked
-        const u = new URL(url);
-        if (!/^https?:$/.test(u.protocol) || PRIVATE.test(u.hostname) || u.port) return fail("That address is not allowed.", 400);
-        r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "user-agent": "VaniBot/0.1 (+https://easylandx.github.io/vani/)", accept: "text/html" } });
-        const to = r.headers.get("location");
-        if (r.status < 300 || r.status > 399 || !to) break;
-        url = new URL(to, u).href;
-      }
+      const { r, url } = await fetchPublic(new URL(req.url).searchParams.get("url") || "", isImg ? "image/*" : "text/html");
+      if (!r) return fail("That address is not allowed.", 400);
       if (!r.ok) return fail("The site answered " + r.status, 502);
       const type = r.headers.get("content-type") || "";
-      if (!type.includes("html")) return fail("That link is not a web page.", 415);
-      const chunks = []; let size = 0;
-      for await (const c of r.body) { size += c.length; if (size > MAX) return fail("That page is too big.", 413); chunks.push(c); }
+      if (!(isImg ? type.startsWith("image/") : type.includes("html"))) return fail(isImg ? "That link is not an image." : "That link is not a web page.", 415);
+      const max = isImg ? MAX_IMAGE : MAX, chunks = []; let size = 0;
+      for await (const c of r.body) { size += c.length; if (size > max) return fail("That file is too big.", 413); chunks.push(c); }
       const bytes = await new Blob(chunks).arrayBuffer();
+      if (isImg) return new Response(bytes, { headers: { ...cors, "content-type": type, "x-content-type-options": "nosniff" } });
       const charset = /charset=["']?([\w-]+)/i.exec(type)?.[1] || /charset=["']?([\w-]+)/i.exec(new TextDecoder().decode(bytes.slice(0, 2048)))?.[1] || "utf-8";
       let html; try { html = new TextDecoder(charset).decode(bytes); } catch { html = new TextDecoder().decode(bytes); }
       return Response.json({ html, finalUrl: url }, { headers: cors });
