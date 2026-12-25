@@ -48,6 +48,7 @@ details{margin-top:12px;color:#3f6b70}summary{cursor:pointer}details>*:not(summa
 #stage{background:#fff;border-radius:20px;padding:10px;display:flex;justify-content:center}
 iframe{border:0;border-radius:12px;background:#fff;height:75vh;width:100%}
 iframe.mobile{width:390px;max-width:100%}
+#stage{display:block;overflow:hidden}#pv{display:block;max-width:none!important;transform-origin:top left}
 </style>
 </head>
 <body>
@@ -93,7 +94,7 @@ iframe.mobile{width:390px;max-width:100%}
     <p id="live"></p>
   </details>
   <p id="source"></p>
-  <div id="stage"><iframe id="pv" sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
+  <div id="stage"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
 </section>
 <p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 9.</p>
 </main>
@@ -1102,7 +1103,9 @@ const current = () => better && $("copy").checked ? better.content : content;
 function show() {
   const page = pages[+$("pages").value || 0];
   output = page ? pageHtml(page) : render(current(), theme, design);
-  $("pv").srcdoc = output;
+  pageH = 0; fit();
+  $("pv").srcdoc = pinVh(linked()) + STILL + NAV(true);
+  if (full && !full.w.closed) full.f.srcdoc = linked() + NAV(false);
   const from = (page?.content || current()).base;
   $("source").innerHTML = /^https?:/i.test(from || "") ? `Original website: <a href="${esc(from)}" target="_blank" rel="noopener">${esc(from)}</a>` : "To link to the original website, type its address in the box above and redesign again.";
   const c = page?.content || current();
@@ -1179,7 +1182,53 @@ for (const [k, name] of [["ai", "AI design"], ...LOOKS.map(k => [k, STYLES[k].na
 $("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && !design) { $("styles").value = theme; return direct(job); } theme = k; show(); };
 $("again").onclick = () => direct(job);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
-const device = m => { $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
+/* ---------- preview like Dropz: the whole page at a real width, scaled to fit, and the site's pages can be clicked ---------- */
+let devW = 1280, devH = 800, pageH = 0;
+function fit() {
+  const stage = $("stage"), fr = $("pv"), room = stage.clientWidth - 20; if (room <= 0) return;
+  const h = pageH || devH, k = Math.min(1, room / devW, matchMedia("(min-width:900px)").matches ? Math.max(360, innerHeight - 160) / h : 1);
+  fr.style.cssText = `width:${devW}px;height:${h}px;transform:scale(${k});margin-left:${Math.max(0, (room - devW * k) / 2)}px`;
+  stage.style.height = Math.ceil(h * k) + 20 + "px";
+}
+new ResizeObserver(fit).observe($("stage")); addEventListener("resize", fit);
+// vh would grow with the tall frame, so it is pinned to the device screen
+const pinVh = html => html.replace(/<style>[\s\S]*?<\/style>/g, c => c.replace(/(\d*\.?\d+)vh\b/g, (_, n) => Math.round(n * devH / 100) + "px"));
+const siteHost = () => { try { return new URL(siteUrl || pages[0].content.base).hostname; } catch { return ""; } };
+// runs inside the sandboxed preview only, never in the download
+const NAV = (whole) => `<script>(${(site, whole) => {
+  addEventListener("click", e => {
+    const a = e.target.closest("a[href]"); if (!a) return;
+    const h = a.getAttribute("href"); let own = /^[^:\/?#]+\.html(#|$)/.test(h);
+    try { const u = new URL(h); own = !!site && /^https?:$/.test(u.protocol) && u.hostname === site && !/\.(jpe?g|png|gif|webp|svg|pdf|zip)$/i.test(u.pathname); } catch {}
+    if (own) { e.preventDefault(); parent.postMessage({ vgo: h }, "*"); }
+  });
+  if (whole) new ResizeObserver(() => parent.postMessage({ vh: Math.ceil(document.body.getBoundingClientRect().height) }, "*")).observe(document.body);
+}})(${JSON.stringify(siteHost()).replace(/</g, "\\u003c")},${whole})<\/script>`;
+// nothing scrolls in the whole-page view, so scroll effects are finished at once
+const STILL = "<style>*,*::before,*::after{animation-duration:1ms!important;animation-timeline:auto!important;animation-iteration-count:1!important}</style>";
+const linked = () => { const p = pages[+$("pages").value || 0]; return pages.length > 1 ? localise(output, p, pages) : output; };
+// a clicked link: show that page, redesigning it first if needed
+async function go(href) {
+  let i = pages.findIndex(p => p.file === href.split("#")[0] || p.keys.includes(pageKey(href)));
+  if (i < 0) {
+    say("Reading that page…");
+    try {
+      const p = await read(href), c = extract(p.html, p.url);
+      if (!c.blocks.length) throw 0;
+      const used = new Set(pages.map(x => x.file.replace(/\.html$/, "")));
+      i = pages.push({ keys: [pageKey(href), pageKey(p.url)], content: c, file: fileName(p.url, used) }) - 1;
+      pageList(); say("Page added.");
+    } catch { return say("Could not read that page.", true); }
+  }
+  $("pages").value = i; show();
+}
+let full = null;
+addEventListener("message", e => {
+  if (e.source !== $("pv").contentWindow || !e.data) return;
+  if (e.data.vh > 0 && Math.abs(e.data.vh - pageH) > 2) { pageH = e.data.vh; fit(); }
+  if (typeof e.data.vgo === "string") go(e.data.vgo);
+});
+const device = m => { devW = m ? 390 : 1280; devH = m ? 740 : 800; pageH = 0; if (output) show(); fit(); $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
 $("mob").onclick = () => device(true); $("desk").onclick = () => device(false); device(false);
 $("dl").onclick = download;
 $("pub").onclick = publish;
@@ -1190,8 +1239,10 @@ $("pages").onchange = show;
 // full page opens inside a sandboxed frame so content from another site never runs as this app
 $("open").onclick = () => {
   const w = window.open("", "_blank"); if (!w) return say("Allow pop-ups to open the full page.", true);
-  const f = w.document.createElement("iframe"); f.sandbox = "allow-popups allow-popups-to-escape-sandbox"; f.srcdoc = output;
+  const f = w.document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox");
   f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0"; w.document.title = content.title; w.document.body.append(f);
+  full = { w, f }; w.addEventListener("message", e => { if (e.source === f.contentWindow && typeof e.data?.vgo === "string") go(e.data.vgo); });
+  f.srcdoc = linked() + NAV(false);
 };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
