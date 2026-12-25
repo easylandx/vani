@@ -21,7 +21,8 @@ h1 span{background:linear-gradient(90deg,#c6ff3d,#3df5ff);-webkit-background-cli
 p.sub{margin:0 0 22px;color:#aaa4bd}
 [hidden]{display:none!important}
 form,.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-input,textarea{font:inherit;color:inherit;background:#1a1626;border:1px solid #352e4a;border-radius:14px;padding:13px 16px;min-width:0;width:100%}
+input,textarea,select{font:inherit;color:inherit;background:#1a1626;border:1px solid #352e4a;border-radius:14px;padding:13px 16px;min-width:0;width:100%}
+select{width:auto;max-width:100%}
 #url{flex:1 1 260px;width:auto}
 button{font:inherit;font-weight:700;border:1px solid #352e4a;border-radius:99px;background:#1a1626;color:inherit;padding:11px 18px;cursor:pointer}
 button.main{background:#c6ff3d;color:#111;border-color:#c6ff3d}
@@ -68,10 +69,12 @@ iframe.mobile{width:390px;max-width:100%}
     </div>
   </div>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
+  <div class="row" style="margin-bottom:12px"><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select></div>
   <div id="stage"><iframe id="pv" sandbox="allow-popups" title="Redesigned website preview"></iframe></div>
 </section>
 <p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI to design it.</p>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
 const WORKER = "https://vani.paniaguai.workers.dev";
@@ -444,6 +447,96 @@ async function improve(c) {
   return { content: { ...c, blocks }, changes: Object.values(changes) };
 }
 
+/* ---------- whole site ---------- */
+const MAX_PAGES = 8;
+let siteUrl = "", pages = [];
+// the same page written different ways gets the same key
+function pageKey(href) {
+  try {
+    const u = new URL(href);
+    if (!/^https?:$/.test(u.protocol)) return "";
+    return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/(index\.(html?|php))?$/i, "") + u.search;
+  } catch { return ""; }
+}
+const host = href => pageKey(href).split(/[/?]/)[0];
+const linksOf = c => c.nav.concat(c.blocks.flatMap(b => b.type === "link" ? [b] : b.links || []), c.foot);
+function internal(c) {
+  return linksOf(c).map(l => l.href).filter(h => h && host(h) === host(siteUrl)
+    && !/\.(pdf|jpe?g|png|gif|webp|svg|zip|mp4|mp3|docx?|xlsx?|xml|json)$/i.test(new URL(h).pathname)
+    && !/(login|logout|signin|signup|register|cart|checkout|account|wp-admin)/i.test(h)).map(h => h.split("#")[0]);
+}
+function fileName(url, used) {
+  const slug = decodeURI(new URL(url).pathname).replace(/\.(html?|php)$/i, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "page";
+  let name = slug, n = 2;
+  while (used.has(name) || name === "index") name = slug + "-" + n++;
+  used.add(name);
+  return name + ".html";
+}
+function pageHtml(p) {
+  if (p === pages[0]) return render(current(), theme, design);
+  const d = design && { ...design, hero: design.hero === "statement" ? "center" : design.hero, order: units(structure(p.content).groups).map((_, i) => i), layouts: {} };
+  return render(p.content, theme, d);
+}
+// for the download: links between redesigned pages point at the new files
+function localise(html, page) {
+  const map = new Map(); pages.forEach(p => p.keys.forEach(k => map.set(k, p.file)));
+  const doc = new DOMParser().parseFromString(html.replaceAll('href="about:srcdoc#', 'href="#'), "text/html");
+  const linked = new Set();
+  doc.querySelectorAll("a[href]").forEach(a => {
+    const href = a.getAttribute("href");
+    if (href.startsWith("#")) return;
+    const [bare, hash] = href.split("#"), file = map.get(pageKey(bare));
+    if (!file) return;
+    a.setAttribute("href", file + (hash ? "#" + hash : "")); a.removeAttribute("target");
+    if (a.closest(".top nav")) linked.add(file);
+  });
+  const nav = doc.querySelector(".top nav");
+  if (pages.length > 1) pages.forEach(p => {
+    if (p === page || linked.has(p.file)) return;
+    const a = doc.createElement("a"); a.href = p.file; a.textContent = p === pages[0] ? "Home" : p.content.title.slice(0, 30); nav.append(a);
+  });
+  return "<!doctype html>\n" + doc.documentElement.outerHTML;
+}
+function pageList() {
+  $("pages").hidden = pages.length < 2;
+  $("pages").innerHTML = pages.map((p, i) => `<option value="${i}">${i ? esc(p.content.title.slice(0, 60)) : "Home"}</option>`).join("");
+  $("dl").textContent = pages.length > 1 ? "Download site (ZIP)" : "Download";
+}
+async function wholeSite(id) {
+  const home = pages[0], seen = new Set(home.keys), queue = [], used = new Set(), failed = [];
+  const add = list => list.forEach(h => { const k = pageKey(h); if (k && !seen.has(k)) { seen.add(k); queue.push(h); } });
+  add(internal(content));
+  if (!queue.length) return say("No other pages are linked from this one.");
+  $("site").disabled = true;
+  pages = [home];
+  while (queue.length && pages.length < MAX_PAGES && id === job) {
+    const url = queue.shift();
+    say(`Reading page ${pages.length + 1}…`);
+    try {
+      const p = await read(url), c = extract(p.html, p.url);
+      const keys = [pageKey(url), pageKey(p.url)];
+      // skip redirects that leave the site or land on a page we already have
+      if (!c.blocks.length || host(p.url) !== host(siteUrl) || pages.some(x => x.keys.includes(keys[1]))) continue;
+      keys.forEach(k => seen.add(k));
+      pages.push({ keys, content: c, file: fileName(p.url, used) });
+      add(internal(c));
+    } catch { failed.push(url); }
+  }
+  if (id !== job) return;
+  $("site").disabled = false; pageList(); show();
+  say(`${pages.length} pages redesigned.` + (queue.length ? ` Stopped at ${MAX_PAGES} pages; more are linked.` : "") + (failed.length ? ` Could not read ${failed.length}.` : ""));
+}
+async function download() {
+  let blob, name = "index.html";
+  if (pages.length > 1) {
+    if (!window.JSZip) return say("The ZIP tool did not load. Check your connection and reload.", true);
+    const zip = new JSZip();
+    pages.forEach(p => zip.file(p.file, localise(pageHtml(p), p)));
+    blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" }); name = "vani-site.zip";
+  } else blob = new Blob([output.replaceAll('href="about:srcdoc#', 'href="#')], { type: "text/html" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 /* ---------- app ---------- */
 let content = null, theme = "bento", output = "";
 const say = (msg, err) => { $("status").textContent = msg; $("status").className = err ? "err" : ""; };
@@ -478,7 +571,8 @@ async function read(url) {
 let design = null, better = null, job = 0;
 const current = () => better && $("copy").checked ? better.content : content;
 function show() {
-  output = render(current(), theme, design);
+  const page = pages[+$("pages").value || 0];
+  output = page ? pageHtml(page) : render(current(), theme, design);
   $("pv").srcdoc = output;
   [...$("styles").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === theme));
   const list = better && $("copy").checked ? better.changes : [];
@@ -509,9 +603,12 @@ async function rewrite(id) {
   } catch (e) { if (id === job) { $("copy").checked = false; say(e.message, true); } }
 }
 function redesign(html, url) {
+  pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("dl").textContent = "Download";
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
   content = c; design = better = null; theme = "bento"; const id = ++job;
+  siteUrl = url; $("site").hidden = !url;
+  if (url) pages = [{ keys: [pageKey(url)], content: c, file: "index.html" }];
   $("out").hidden = false; show();
   const shown = new DOMParser().parseFromString(output, "text/html").body;
   shown.querySelectorAll("*").forEach(e => e.append(" "));
@@ -549,8 +646,9 @@ $("again").onclick = () => direct(job);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 const device = m => { $("pv").className = m ? "mobile" : ""; $("mob").setAttribute("aria-pressed", m); $("desk").setAttribute("aria-pressed", !m); };
 $("mob").onclick = () => device(true); $("desk").onclick = () => device(false); device(false);
-const file = () => new Blob([output.replaceAll('href="about:srcdoc#', 'href="#')], { type: "text/html" });
-$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(file()); a.download = "index.html"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$("dl").onclick = download;
+$("site").onclick = () => wholeSite(job);
+$("pages").onchange = show;
 // full page opens inside a sandboxed frame so content from another site never runs as this app
 $("open").onclick = () => {
   const w = window.open("", "_blank"); if (!w) return say("Allow pop-ups to open the full page.", true);
