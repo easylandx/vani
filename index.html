@@ -61,15 +61,18 @@ iframe.mobile{width:390px;max-width:100%}
 #help p,#help ul{margin:4px 0}#help ul{padding-left:1.2rem}#help li{margin:3px 0}
 #help .intro{background:#f3ffd9;border-left:5px solid #c6ff3d;border-radius:10px;padding:10px 12px}
 #helpX{position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0}
+#uilang{width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #1a73e8;background:#fff;overflow:hidden;display:block;line-height:0;flex:none}
+#uilang svg{width:100%;height:100%;display:block}#uilang:focus-visible{outline:3px solid #00707a;outline-offset:3px}
+@media(max-width:360px){.tools{gap:6px}}
 </style>
 </head>
 <body>
 <main>
 <div id="top"><h1><a id="home" href="https://easylandx.github.io/vani/"><img src="favicon.svg" alt="" width="64" height="64"><b>Va<span>ni</span></b></a></h1>
-<div class="tools"><a id="share" href="#" aria-label="Share on WhatsApp" title="Share on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a><button type="button" id="info" aria-label="How Vani works" title="How Vani works" aria-haspopup="dialog">i</button></div></div>
+<div class="tools"><button type="button" id="uilang"></button><a id="share" href="#" aria-label="Share on WhatsApp" title="Share on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a><button type="button" id="info" aria-label="How Vani works" title="How Vani works" aria-haspopup="dialog">i</button></div></div>
 <dialog id="help" aria-labelledby="helpT"><div class="in">
 <button type="button" id="helpX" aria-label="Close">✕</button>
-<h2 id="helpT">How Vani works</h2>
+<div id="helpBody"><h2 id="helpT">How Vani works</h2>
 <p class="intro">Paste the address of a web page and Vani shows the same content in a completely new design.</p>
 <h3>Redesign a page</h3>
 <ul><li>Type the address and tap <b>Redesign it</b>.</li>
@@ -87,7 +90,7 @@ iframe.mobile{width:390px;max-width:100%}
 <ul><li>Only redesign sites you own or have permission to use.</li>
 <li>The page text goes to Cloudflare Workers AI only when you use AI design or improve the copy.</li>
 <li>If Vani cannot read a page, it asks the free r.jina.ai reader, which receives the address you typed.</li></ul>
-</div></dialog>
+</div></div></dialog>
 <p class="sub">Paste any web page. Get the same content in a completely new design.</p>
 <form id="f">
   <input id="url" type="text" inputmode="url" autocomplete="url" placeholder="yourwebsite.com" aria-label="Website address">
@@ -98,7 +101,7 @@ iframe.mobile{width:390px;max-width:100%}
   <textarea id="raw" rows="5" placeholder="On the site: View source, select all, copy, paste here" aria-label="Page HTML"></textarea>
   <button type="button" id="goRaw">Redesign pasted HTML</button>
 </details>
-<details><summary>Settings</summary>
+<details id="settings" hidden><summary>Settings</summary>
   <input id="worker" type="url" placeholder="https://vani.paniaguai.workers.dev" aria-label="Worker URL (leave empty for the default)">
   <p>Leave empty to use the Vani Worker. If it cannot read a page, Vani asks the free r.jina.ai reader, and the address you type is sent to that service.</p>
 </details>
@@ -130,7 +133,7 @@ iframe.mobile{width:390px;max-width:100%}
   <p id="source"></p>
   <div id="stage"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 10.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 12.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1013,7 +1016,7 @@ function localise(html, page, list) {
 }
 function pageList() {
   $("pages").hidden = pages.length < 2;
-  $("pages").innerHTML = pages.map((p, i) => `<option value="${i}">${i ? esc(p.content.title.slice(0, 60)) : "Home"}</option>`).join("");
+  $("pages").innerHTML = pages.map((p, i) => `<option value="${i}">${i ? esc(p.content.title.slice(0, 60)) : L("Home")}</option>`).join("");
 }
 async function wholeSite(id) {
   const home = pages[0], seen = new Set(home.keys), queue = [], used = new Set(), failed = [];
@@ -1144,7 +1147,7 @@ const publish = () => working(async () => {
   const err = events.find(e => e.type === "error");
   if (err || !events.some(e => e.type === "info")) throw new Error(err?.error?.message || err?.message || "Surge did not confirm the publish.");
   const url = `https://${slug}.surge.sh`;
-  $("live").innerHTML = `Live: <a href="${url}" target="_blank" rel="noopener">${url}</a>`;
+  $("live").innerHTML = `${L("Live:")} <a href="${url}" target="_blank" rel="noopener">${url}</a>`;
   say("Published." + imageNote(built));
 });
 async function getToken() {
@@ -1161,7 +1164,8 @@ async function getToken() {
 
 /* ---------- app ---------- */
 let content = null, theme = "bento", output = "";
-const say = (msg, err) => { $("status").textContent = msg; $("status").className = err ? "err" : ""; };
+let said = "";
+const say = (msg, err) => { said = msg; $("status").textContent = L(msg); $("status").className = err ? "err" : ""; };
 const store = { get() { try { return localStorage.getItem("vani-worker") || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem("vani-worker", v); } catch {} } };
 $("worker").value = store.get();
 $("worker").onchange = () => store.set($("worker").value.trim());
@@ -1199,21 +1203,22 @@ function show() {
   $("pv").srcdoc = pinVh(linked()) + STILL + NAV(true);
   if (full && !full.w.closed) full.f.srcdoc = linked() + NAV(false);
   const from = (page?.content || current()).base;
-  $("source").innerHTML = /^https?:/i.test(from || "") ? `Original website: <a href="${esc(from)}" target="_blank" rel="noopener">${esc(from)}</a>` : "To link to the original website, type its address in the box above and redesign again.";
+  $("source").innerHTML = /^https?:/i.test(from || "") ? `${L("Original website:")} <a href="${esc(from)}" target="_blank" rel="noopener">${esc(from)}</a>` : L("To link to the original website, type its address in the box above and redesign again.");
   const c = page?.content || current();
   const now = new DOMParser().parseFromString(output, "text/html").body;
   now.querySelectorAll("*").forEach(e => e.append(" "));
   const before = c.blocks.map(b => b.rows ? b.rows.flat().join(" ") : b.text || b.label || "").join(" ");
-  const stat = (n, label) => `<li><b>${n}</b>${label}</li>`;
+  const stat = (n, label) => `<li><b>${n}</b>${L(label)}</li>`;
   $("stats").innerHTML = stat(words(before), "words on the original") + stat(words(now.textContent), "words on the new page") + stat(now.querySelectorAll("img").length, "images shown");
   $("styles").value = theme;
   const list = better && $("copy").checked ? better.changes : [];
   $("changes").hidden = !list.length;
-  $("changesN").textContent = list.length + " paragraphs rewritten. Check them before publishing.";
+  $("changesN").textContent = L(list.length + " paragraphs rewritten. Check them before publishing.");
   $("changesL").innerHTML = list.map(x => `<li><del>${esc(x.before)}</del><ins>${esc(x.after)}</ins></li>`).join("");
 }
+let aiLabel = "AI design";
 function aiButton(label, busy) {
-  const b = $("styles").querySelector('[value="ai"]'); b.textContent = label; b.disabled = busy; $("again").disabled = busy;
+  const b = $("styles").querySelector('[value="ai"]'); aiLabel = label; b.textContent = L(label); b.disabled = busy; $("again").disabled = busy;
 }
 async function direct(id) {
   aiButton("AI is designing…", true); say("The AI is designing your page. The other styles work meanwhile.");
@@ -1351,17 +1356,145 @@ $("open").onclick = () => {
   f.srcdoc = linked() + NAV(false);
 };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-/* ---------- top buttons: WhatsApp share and help (as in Dropz) ---------- */
+/* ---------- top buttons: help (share and language are below) ---------- */
 (() => {
-  const a = $("share"), ua = navigator.userAgent;
-  const text = encodeURIComponent("Give any web page a completely new design with Vani: https://easylandx.github.io/vani/");
-  if (/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) a.href = "whatsapp://send?text=" + text;
-  else { a.href = "https://web.whatsapp.com/send?text=" + text; a.target = "_blank"; a.rel = "noopener"; }
   const d = $("help");
   $("info").onclick = () => { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); };
   $("helpX").onclick = () => { if (d.close) d.close(); else d.removeAttribute("open"); };
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
 })();
+/* ---------- ES / EN (same flag button as Dropz) ---------- */
+const FLAG = {
+es:`<svg viewBox="0 0 750 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="750" height="500" fill="#c60b1e"/><rect y="125" width="750" height="250" fill="#ffc400"/></svg>`,
+en:`<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0V30M0 15H60" stroke="#fff" stroke-width="10"/><path d="M30 0V30M0 15H60" stroke="#c8102e" stroke-width="6"/></svg>`};
+/* fixed texts of the page, keyed by their English wording */
+const ES = {
+  "Paste any web page. Get the same content in a completely new design.": "Pega cualquier página web. Obtén el mismo contenido con un diseño completamente nuevo.",
+  "yourwebsite.com": "tuweb.com", "Website address": "Dirección de la web", "Redesign it": "Rediseñar",
+  "Improve the copy (the AI rewrites some paragraphs and shows each change)": "Mejorar los textos (la IA reescribe algunos párrafos y muestra cada cambio)",
+  "Paste HTML instead (for sites that block readers)": "Pegar HTML (para sitios que bloquean a los lectores)",
+  "On the site: View source, select all, copy, paste here": "En el sitio: ver código fuente, seleccionar todo, copiar y pegar aquí",
+  "Page HTML": "HTML de la página", "Redesign pasted HTML": "Rediseñar el HTML pegado",
+  "Design": "Diseño", "Try another design": "Probar otro diseño", "Mobile": "Móvil", "Desktop": "Ordenador", "Full page": "Página completa", "Download": "Descargar",
+  "Redesign the whole site": "Rediseñar todo el sitio", "Page to preview": "Página a previsualizar",
+  "Publish online (free, on Surge.sh)": "Publicar en internet (gratis, en Surge.sh)",
+  "page-name": "nombre-de-pagina", "Page name": "Nombre de la página",
+  "Surge token (filled in if Dropz saved one on this device)": "Token de Surge (se rellena si Dropz guardó uno en este dispositivo)", "Surge token": "Token de Surge",
+  "No token? Get a free one": "¿Sin token? Consigue uno gratis", "Your email": "Tu email", "Email": "Email",
+  "A new password just for Surge": "Una contraseña nueva solo para Surge", "New Surge password": "Nueva contraseña de Surge", "Get free token": "Conseguir token gratis",
+  "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
+  "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
+  "Redesigned website preview": "Vista previa de la web rediseñada",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 12.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 12.",
+  "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
+};
+/* design list: group names, style names and what each suits */
+const ES_MENU = {
+  "AI design": "Diseño con IA", "Everything on one page": "Todo en una página",
+  "Simple and fast": "Sencillo y rápido", "Tech and product": "Tecnología y producto", "Warm and personal": "Cálido y personal", "Motion and story": "Movimiento e historia", "Experimental": "Experimental",
+  "Modular bento grid": "Cuadrícula bento", "Zine craft": "Fanzine artesanal", "Liquid glass": "Cristal líquido", "Editorial minimalism": "Minimalismo editorial", "Kinetic typography": "Tipografía cinética",
+  "Neo-brutalism": "Neobrutalismo", "Scrollytelling and depth": "Relato con scroll y profundidad", "Retro web Y2K": "Web retro Y2K", "Ambient dark": "Oscuro ambiental", "Conversational": "Conversacional",
+  "Organic biophilia": "Orgánico y natural", "Playful physics": "Física juguetona", "Swiss grid": "Cuadrícula suiza", "Scrapbook collage": "Collage de recortes", "Duotone colour blocks": "Bloques de dos tonos",
+  "Low-tech eco": "Ecológico sencillo", "Zero-UI": "Sin interfaz", "Ambient reactive": "Ambiente reactivo", "Anti-design": "Antidiseño", "Shared wall": "Muro compartido", "Impermanent": "Efímero",
+  "architecture, luxury": "arquitectura, lujo", "startups, portfolios": "startups, portfolios", "museums, B2B": "museos, B2B", "brands, events": "marcas, eventos", "non-profits, public services": "ONG, servicios públicos",
+  "products, many features": "productos, muchas funciones", "apps, finance": "apps, finanzas", "AI, developer tools": "IA, herramientas de desarrollo", "travel, bookings": "viajes, reservas",
+  "indie shops, culture": "tiendas independientes, cultura", "wellness, boutique hotels": "bienestar, hoteles con encanto", "musicians, streetwear": "músicos, ropa urbana", "gaming, artists": "videojuegos, artistas",
+  "agencies, festivals": "agencias, festivales", "launches, brand stories": "lanzamientos, historias de marca", "creative agencies, shops": "agencias creativas, tiendas",
+  "concierge, assistants": "conserjería, asistentes", "wellness, reading": "bienestar, lectura", "avant-garde, music": "vanguardia, música", "drops, communities": "lanzamientos limitados, comunidades", "art, limited events": "arte, eventos limitados"
+};
+/* status messages: each pattern is one sentence, so joined messages translate too */
+const ES_MSG = [
+  [/AI is not set up yet: add a Workers AI binding named AI to the Worker\./, "La IA aún no está configurada: añade al Worker un binding de Workers AI llamado AI."],
+  [/That page is too long for the AI\./, "Esa página es demasiado larga para la IA."],
+  [/Could not reach the AI\. Check that the new worker\.js is deployed\./, "No se pudo conectar con la IA. Comprueba que el nuevo worker.js está desplegado."],
+  [/The AI is not available \((\d+)\)\./, "La IA no está disponible ($1)."],
+  [/The AI is designing your page\. The other styles work meanwhile\./, "La IA está diseñando tu página. Mientras tanto puedes usar los otros estilos."],
+  [/AI design ready: read as (.*)\./, "Diseño con IA listo: identificado como $1."], [/AI design ready\./, "Diseño con IA listo."],
+  [/Keeping the current style\./, "Se mantiene el estilo actual."],
+  [/AI is designing…/, "La IA está diseñando…"], [/Retry AI design/, "Reintentar diseño con IA"], [/^AI design$/, "Diseño con IA"],
+  [/Improving the copy…/, "Mejorando los textos…"], [/Copy improved\. Untick the box to see your original text\./, "Textos mejorados. Desmarca la casilla para ver tu texto original."],
+  [/The AI found nothing safe to change\./, "La IA no encontró nada que cambiar con seguridad."],
+  [/(\d+) paragraphs rewritten\. Check them before publishing\./, "$1 párrafos reescritos. Revísalos antes de publicar."],
+  [/No other pages are linked from this one\./, "Esta página no enlaza a otras."], [/Reading page (\d+)…/, "Leyendo la página $1…"], [/Reading that page…/, "Leyendo esa página…"], [/Reading the page…/, "Leyendo la página…"],
+  [/(\d+) pages redesigned\./, "$1 páginas rediseñadas."], [/Stopped at (\d+) pages; more are linked\./, "Se paró en $1 páginas; hay más enlazadas."], [/Could not read (\d+)\./, "No se pudieron leer $1."],
+  [/Page added\./, "Página añadida."], [/Could not read that page\./, "No se pudo leer esa página."],
+  [/Saving images… (\d+)/, "Guardando imágenes… $1"], [/(\d+) of (\d+) images could not be saved and still load from the old site\./, "$1 de $2 imágenes no se pudieron guardar y siguen cargando desde el sitio antiguo."], [/All (\d+) images are included\./, "Las $1 imágenes están incluidas."],
+  [/Downloaded\./, "Descargado."], [/The ZIP tool did not load\./, "No se cargó la herramienta ZIP."], [/The publishing tool did not load\./, "No se cargó la herramienta de publicación."], [/Check your connection and reload\./, "Revisa tu conexión y recarga."],
+  [/Could not reach the publishing server\./, "No se pudo conectar con el servidor de publicación."], [/Tick the box to confirm you may publish this content\./, "Marca la casilla para confirmar que puedes publicar este contenido."],
+  [/Choose a page name of at least 3 characters\./, "Elige un nombre de al menos 3 caracteres."], [/Add your Surge token, or get a free one below\./, "Añade tu token de Surge o consigue uno gratis abajo."],
+  [/Publishing…/, "Publicando…"], [/Publishing failed \((\d+)\)\./, "Falló la publicación ($1)."], [/Surge did not confirm the publish\./, "Surge no confirmó la publicación."], [/Published\./, "Publicado."],
+  [/Type your email and a new Surge password first\./, "Escribe primero tu email y una nueva contraseña de Surge."], [/Type a valid email address\./, "Escribe un email válido."], [/Type a password for Surge\./, "Escribe una contraseña para Surge."],
+  [/Could not get a token\./, "No se pudo conseguir el token."], [/That Surge token does not look right\./, "Ese token de Surge no parece correcto."],
+  [/Token saved\./, "Token guardado."], [/Click the link Surge emailed you \(check Spam\), or sites expire after 90 minutes\./, "Haz clic en el enlace que Surge te envió (mira en Spam), o los sitios caducan a los 90 minutos."],
+  [/Use 3-40 lowercase letters, numbers or hyphens for the page name\./, "Usa de 3 a 40 minúsculas, números o guiones en el nombre."], [/The site is too large\. Remove some files\./, "El sitio es demasiado grande. Quita algunos archivos."],
+  [/Too many (tries|publishes)\. Wait 10 minutes\./, "Demasiados intentos. Espera 10 minutos."], [/The server had a problem\. Try again\./, "El servidor tuvo un problema. Inténtalo de nuevo."], [/Bad request\./, "Petición no válida."],
+  [/The Vani Worker could not read that page\./, "El Worker de Vani no pudo leer esa página."], [/The backup reader is busy\. Wait a minute and try again\./, "El lector de respaldo está ocupado. Espera un minuto y vuelve a intentarlo."],
+  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/Trying the backup reader…/, "Probando el lector de respaldo…"],
+  [/That address is not allowed\./, "Esa dirección no está permitida."], [/The site answered (\d+)/, "El sitio respondió $1"], [/That link is not a web page\./, "Ese enlace no es una página web."], [/That file is too big\./, "Ese archivo es demasiado grande."], [/Could not reach that site\./, "No se pudo acceder a ese sitio."],
+  [/No readable content found\. Try pasting the HTML instead\./, "No se encontró contenido legible. Prueba a pegar el HTML."], [/Ready\./, "Listo."],
+  [/Could not connect\. Check the address, or paste the HTML instead\./, "No se pudo conectar. Revisa la dirección o pega el HTML."],
+  [/Type a website address, like example\.com/, "Escribe la dirección de una web, como ejemplo.com"], [/Paste some HTML first\./, "Pega primero algo de HTML."], [/Allow pop-ups to open the full page\./, "Permite las ventanas emergentes para abrir la página completa."],
+  [/words on the original/, "palabras en el original"], [/words on the new page/, "palabras en la página nueva"], [/images shown/, "imágenes mostradas"],
+  [/Original website:/, "Web original:"], [/To link to the original website, type its address in the box above and redesign again\./, "Para enlazar la web original, escribe su dirección en la casilla de arriba y vuelve a rediseñar."],
+  [/Live:/, "En línea:"], [/^Home$/, "Inicio"]
+];
+let lang = "en";
+function L(msg) { return lang === "es" ? ES_MSG.reduce((t, [en, es]) => t.replace(en, es), msg) : msg; }
+const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
+<p class="intro">Pega la dirección de una página web y Vani muestra el mismo contenido con un diseño completamente nuevo.</p>
+<h3>Rediseña una página</h3>
+<ul><li>Escribe la dirección y toca <b>Rediseñar</b>.</li>
+<li>Si el sitio bloquea a los lectores, abre <b>Pegar HTML</b> y pega el código de la página.</li>
+<li><b>Mejorar los textos</b> permite a la IA reescribir algunos párrafos y muestra cada cambio. Desmárcalo para ver tu texto original.</li></ul>
+<h3>Elige el aspecto</h3>
+<ul><li>Elige en la lista <b>Diseño</b>, o toca <b>Probar otro diseño</b> para un nuevo diseño con IA.</li>
+<li>Revísalo con <b>Móvil</b>, <b>Ordenador</b> y <b>Página completa</b>.</li>
+<li><b>Rediseñar todo el sitio</b> lee también las páginas enlazadas, hasta 8 páginas.</li></ul>
+<h3>Guárdalo o publícalo</h3>
+<ul><li><b>Descargar</b> guarda tu sitio rediseñado.</li>
+<li><b>Publicar en internet</b> lo sube gratis a Surge.sh. Necesitas un token de Surge; puedes conseguirlo ahí mismo. Haz clic en el enlace que Surge te envía por email, o el sitio caduca a los 90 minutos.</li>
+<li>Publicar con un nombre que ya usas reemplaza ese sitio.</li></ul>
+<h3>Privacidad y permisos</h3>
+<ul><li>Rediseña solo sitios que sean tuyos o que tengas permiso para usar.</li>
+<li>El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos.</li>
+<li>Si Vani no puede leer una página, se la pide al lector gratuito r.jina.ai, que recibe la dirección que has escrito.</li></ul>`;
+/* remember the English of every fixed text and attribute once, before anything changes */
+const FIXED = [];
+(() => {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t; (t = walker.nextNode());) {
+    const en = t.nodeValue.trim().replace(/\s+/g, " ");
+    if (ES[en] && !t.parentElement.closest("#helpBody,script,select")) { const raw = t.nodeValue; FIXED.push(l => { t.nodeValue = l === "es" ? raw.replace(raw.trim(), ES[en]) : raw; }); }
+  }
+  for (const el of document.querySelectorAll("[placeholder],[aria-label],[title]")) for (const a of ["placeholder", "aria-label", "title"]) {
+    const en = el.getAttribute(a); if (ES[en]) FIXED.push(l => el.setAttribute(a, l === "es" ? ES[en] : en));
+  }
+  const m = t => lang === "es" ? t.split(" · ").map(x => ES_MENU[x] || x).join(" · ") : t;
+  for (const g of $("styles").querySelectorAll("optgroup")) { const en = g.label; FIXED.push(() => { g.label = m(en); }); }
+  for (const o of $("styles").options) if (o.value !== "ai") { const en = o.text; FIXED.push(() => { o.text = m(en); }); }
+  const help = $("helpBody"), en = help.innerHTML; FIXED.push(l => { help.innerHTML = l === "es" ? HELP_ES : en; });
+})();
+function shareLink() {
+  const a = $("share"), ua = navigator.userAgent;
+  const text = encodeURIComponent((lang === "es" ? "Dale a cualquier página web un diseño completamente nuevo con Vani:" : "Give any web page a completely new design with Vani:") + " https://easylandx.github.io/vani/");
+  if (/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) a.href = "whatsapp://send?text=" + text;
+  else { a.href = "https://web.whatsapp.com/send?text=" + text; a.target = "_blank"; a.rel = "noopener"; }
+}
+function applyLang(l) {
+  lang = l; document.documentElement.lang = l;
+  FIXED.forEach(f => f(l));
+  $("uilang").innerHTML = FLAG[l === "es" ? "en" : "es"]; /* the flag of the language you will switch to */
+  $("uilang").title = $("uilang").ariaLabel = l === "es" ? "Switch to English" : "Cambiar a español";
+  document.title = l === "es" ? "Vani: pega una URL, consigue una web nueva" : "Vani: paste a URL, get a new website";
+  shareLink();
+  $("status").textContent = L(said);
+  const ai = $("styles").querySelector('[value="ai"]'); ai.textContent = L(aiLabel);
+  const home = $("pages").options[0]; if (home) home.text = L("Home");
+  if (content) show();
+  const link = $("live").querySelector("a"); if (link) $("live").firstChild.nodeValue = L("Live:") + " ";
+}
+$("uilang").onclick = () => { const l = lang === "es" ? "en" : "es"; try { localStorage.setItem("vani-lang", l); } catch {} applyLang(l); };
+(() => { let l = ""; try { l = localStorage.getItem("vani-lang") || ""; } catch {} applyLang(l || (/^es/i.test(navigator.language) ? "es" : "en")); })();
 </script>
 </body>
 </html>
