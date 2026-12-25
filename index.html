@@ -248,6 +248,9 @@ const img = (b, extra = 'loading="lazy"') => {
   return b.href ? `<a href="${esc(b.href)}" target="_blank" rel="noopener">${tag}</a>` : tag;
 };
 
+// judged by the file name and description, before images are renamed for download
+const isLogo = b => /logo|marca|brand|sponsor|partner|client/i.test(b.alt + " " + (b.src.startsWith("data:") ? "" : b.src.split("/").pop()));
+
 function body(blocks) {
   let out = "", i = 0;
   const run = type => { const a = []; while (blocks[i]?.type === type) a.push(blocks[i++]); return a; };
@@ -255,7 +258,11 @@ function body(blocks) {
     const b = blocks[i];
     if (b.type === "li") out += `<ul class="chips">${run("li").map(x => `<li>${linkify(x.text, x.links)}</li>`).join("")}</ul>`;
     else if (b.type === "link") out += `<div class="btns">${run("link").map(x => btn(x)).join("")}</div>`;
-    else if (b.type === "img") { const g = run("img"); out += `<div class="gallery n${Math.min(g.length, 3)}">${g.map(x => img(x)).join("")}</div>`; }
+    else if (b.type === "img") {
+      const logo = isLogo(b), g = [];
+      while (blocks[i]?.type === "img" && isLogo(blocks[i]) === logo) g.push(blocks[i++]);
+      out += `<div class="${logo ? "logos" : "gallery n" + Math.min(g.length, 3)}">${g.map(x => img(x)).join("")}</div>`;
+    }
     else {
       i++;
       if (b.type === "table") out += `<div class="scroll"><table>${b.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table></div>`;
@@ -315,6 +322,10 @@ section.block.plain{background:none;border:0;backdrop-filter:none;padding-bottom
 @media(max-width:620px){.cards article{grid-column:auto!important}}
 .gallery{display:grid;gap:10px;margin:16px 0;justify-items:start}.gallery.n2,.gallery.n3{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
 .gallery.n2 img,.gallery.n3 img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.gallery img[src*=".png"],.gallery img[src*=".svg"]{object-fit:contain!important}
+.logos{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;align-items:center}
+.logos img{width:150px;height:84px;object-fit:contain;padding:10px;background:#fff;border-radius:12px}
+.logos>img:only-child,.logos>a:only-child img{width:auto;max-width:min(100%,360px);height:auto;max-height:140px}
 blockquote{margin:16px 0;padding-left:18px;border-left:4px solid var(--ac);font-size:1.3rem}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
 footer{text-align:center;padding:30px 18px 100px;color:var(--mut);font-size:.9rem}footer a{margin:0 8px}
@@ -541,7 +552,7 @@ async function wholeSite(id) {
   say(`${pages.length} pages redesigned.` + (queue.length ? ` Stopped at ${MAX_PAGES} pages; more are linked.` : "") + (failed.length ? ` Could not read ${failed.length}.` : ""));
 }
 /* ---------- build the finished site, with its own copy of the images ---------- */
-const MAX_IMAGES = 60, MAX_TOTAL = 25 * 1024 * 1024, DROPZ = "https://dropz.paniaguai.workers.dev";
+const MAX_IMAGES = 150, MAX_TOTAL = 25 * 1024 * 1024, DROPZ = "https://dropz.paniaguai.workers.dev";
 const imageCache = new Map();
 // shrink to 1600px and WebP; animated GIFs are left as they are
 async function optimise(blob) {
