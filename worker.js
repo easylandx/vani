@@ -77,6 +77,19 @@ async function fetchPublic(url, accept) {
   return { r, url };
 }
 
+// deletes one surge.sh site, with the owner's own token
+async function surgeDelete(req, fail, cors) {
+  const { domain } = await req.json().catch(() => ({}));
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer /, "").trim();
+  if (!/^[a-z0-9-]{1,63}\.surge\.sh$/.test(domain || "")) return fail("Only surge.sh sites can be deleted.", 400);
+  if (!/^[\x21-\x7e]{8,200}$/.test(token)) return fail("That Surge token does not look right.", 400);
+  try {
+    const r = await fetch("https://surge.surge.sh/" + domain, { method: "DELETE", redirect: "manual", headers: { authorization: "Basic " + btoa("token:" + token), accept: "application/json", version: "0.59.0" } });
+    if (!r.ok) return fail(r.status === 401 || r.status === 403 ? "This Surge token cannot delete that site." : "Surge returned " + r.status, r.status);
+    return Response.json({ ok: true }, { headers: cors });
+  } catch { return fail("Could not reach Surge.", 502); }
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "GET" && new URL(req.url).searchParams.get("whoami") === "1") return Response.json({ ok: true, name: "vani", ai: !!findAI(env), images: true, goals: true });
@@ -84,12 +97,14 @@ export default {
     if (!ALLOWED.includes(origin)) return new Response("Forbidden", { status: 403 });
     const cors = { "access-control-allow-origin": origin, vary: "origin", "cache-control": "no-store" };
     const fail = (error, status) => Response.json({ error }, { status, headers: cors });
-    if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
+    if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "86400" } });
+    const del = req.method === "POST" && new URL(req.url).pathname === "/api/surge-delete";
     const task = req.method === "POST" && TASKS[new URL(req.url).pathname];
-    if (req.method !== "GET" && !task) return fail("Not allowed", 405);
+    if (req.method !== "GET" && !task && !del) return fail("Not allowed", 405);
     const img = new URL(req.url).pathname === "/img", ip = req.headers.get("cf-connecting-ip") || "?";
     if (tooMany((img ? "img " : "") + ip, img ? 200 : 40)) return fail("Too many tries. Wait 10 minutes.", 429);
 
+    if (del) return surgeDelete(req, fail, cors);
     if (task) return ai(task, req, env, fail, cors);
 
     const isImg = new URL(req.url).pathname === "/img";
