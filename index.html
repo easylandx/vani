@@ -1624,8 +1624,8 @@ const readPubs = () => { try { const v = JSON.parse(saved("vani-pubs") || "[]");
 let { at: pubsAt, list: pubs } = readPubs();
 const pubList = () => pubs;
 const pubDB = (mode, work) => new Promise((ok, no) => {
-  const open = indexedDB.open("vani", 1);
-  open.onupgradeneeded = () => open.result.createObjectStore("kv");
+  const open = indexedDB.open("vani", 2);
+  open.onupgradeneeded = () => { const d = open.result; for (const n of ["kv", "pages"]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
   open.onerror = () => no(open.error);
   open.onsuccess = () => {
     const db = open.result, tx = db.transaction("kv", mode), req = work(tx.objectStore("kv"));
@@ -2092,8 +2092,8 @@ const localCopy = () => { try { return asSaved(JSON.parse(localStorage.getItem(H
 let dbOpening = null;
 function pageDb() {
   return dbOpening ||= new Promise(ok => { try {
-    const r = indexedDB.open("vani", 1); r.onupgradeneeded = () => r.result.createObjectStore("pages");
-    r.onsuccess = () => { r.result.onclose = () => { dbOpening = null; }; ok(r.result); }; r.onerror = () => { dbOpening = null; ok(null); };
+    const r = indexedDB.open("vani", 2); r.onupgradeneeded = () => { const d = r.result; for (const n of ["kv", "pages"]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
+    r.onsuccess = () => { r.result.onclose = () => { dbOpening = null; }; r.result.onversionchange = () => { r.result.close(); dbOpening = null; }; ok(r.result); }; r.onerror = () => { dbOpening = null; ok(null); };
   } catch { dbOpening = null; ok(null); } });
 }
 /* phones can drop the database connection while the app is in the background: open it again and retry once */
