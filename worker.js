@@ -63,6 +63,24 @@ async function ai(task, req, env, fail, cors) {
   }
 }
 
+// the list of published sites, kept in a KV namespace bound as PUBS; the key is a fingerprint of the Surge token
+async function pubs(req, env, fail, cors) {
+  if (!env?.PUBS) return fail("Add a KV binding named PUBS to the Worker.", 501);
+  let data;
+  try { const text = await req.text(); if (text.length > 100000) return fail("Too big.", 413); data = JSON.parse(text); } catch { return fail("Bad request.", 400); }
+  if (!/^[0-9a-f]{64}$/.test(data?.key)) return fail("Bad request.", 400);
+  const web = u => typeof u === "string" && u.length < 500 && /^https?:\/\//i.test(u);
+  const add = (Array.isArray(data.add) ? data.add : []).filter(x => web(x?.url)).slice(0, 200)
+    .map(x => ({ url: x.url, from: web(x.from) ? x.from : "", name: String(x.name || "").slice(0, 60), preview: !!x.preview, at: Number(x.at) || Date.now() }));
+  const old = await env.PUBS.get(data.key, "json") || [];
+  const byUrl = new Map();
+  for (const x of [...old, ...add].sort((a, b) => a.at - b.at)) byUrl.set(x.url, x); // the newest one wins
+  if (data.remove) byUrl.delete(data.remove);
+  const list = [...byUrl.values()].sort((a, b) => b.at - a.at).slice(0, 200);
+  if (JSON.stringify(list) !== JSON.stringify(old)) await env.PUBS.put(data.key, JSON.stringify(list));
+  return Response.json({ list }, { headers: cors });
+}
+
 // follows redirects by hand so that every hop is checked
 async function fetchPublic(url, accept) {
   let r;
@@ -85,6 +103,10 @@ export default {
     const cors = { "access-control-allow-origin": origin, vary: "origin", "cache-control": "no-store" };
     const fail = (error, status) => Response.json({ error }, { status, headers: cors });
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
+    if (req.method === "POST" && new URL(req.url).pathname === "/pubs") {
+      if (tooMany("pubs " + (req.headers.get("cf-connecting-ip") || "?"), 100)) return fail("Too many tries. Wait 10 minutes.", 429);
+      return pubs(req, env, fail, cors);
+    }
     const task = req.method === "POST" && TASKS[new URL(req.url).pathname];
     if (req.method !== "GET" && !task) return fail("Not allowed", 405);
     const img = new URL(req.url).pathname === "/img", ip = req.headers.get("cf-connecting-ip") || "?";
