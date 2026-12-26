@@ -253,8 +253,38 @@ body:not(.pro) :is(#dl,#send,#sendPub,#pub,#site,#again,#ready)::after{content:"
 <script>
 /* ---------- Vani Pro, as in Dropz: Stripe, then ?code=vani unlocks this browser ---------- */
 const STRIPE = "https://buy.stripe.com/6oUbJ03I30Cr9b08A80Jq0r";
-let proNow = false; // still unlocks for this visit if the browser refuses to save
-const isPro = () => { try { return proNow || localStorage.getItem("vani_pro") === "1"; } catch { return proNow; } };
+let proNow = false;
+/* The unlock is kept in three places: localStorage is small and shared by every app on this address,
+   so saving there can fail. A cookie and IndexedDB keep it when it is full. */
+const isPro = () => {
+  if (proNow) return true;
+  try { if (localStorage.getItem("vani_pro") === "1") return true; } catch {}
+  try { return /(^|; )vani_pro=1(;|$)/.test(document.cookie); } catch { return false; }
+};
+const proDB = write => new Promise(done => {
+  try {
+    const open = indexedDB.open("vani-pro", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("k");
+    open.onerror = () => done(false);
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction("k", write ? "readwrite" : "readonly"), st = tx.objectStore("k");
+      const r = write ? st.put("1", "pro") : st.get("pro");
+      tx.oncomplete = () => { db.close(); done(write || r.result === "1"); };
+      tx.onabort = () => { db.close(); done(false); };
+    };
+  } catch { done(false); }
+});
+let proTabs = null; try { proTabs = new BroadcastChannel("vani-pro"); } catch {}
+function keepPro() {
+  try { localStorage.setItem("vani_pro", "1"); } catch {}
+  try { document.cookie = "vani_pro=1; max-age=34560000; path=" + location.pathname.replace(/[^/]*$/, "") + "; SameSite=Lax"; } catch {}
+  proDB(true);
+}
+// marks this tab as Pro, and closes the offer if it is still on screen
+function showPro() {
+  proNow = true; document.body.classList.add("pro");
+  const box = document.getElementById("upg"); if (box.open && box.querySelector("#uGo")) box.close();
+}
 const proBox = document.getElementById("upg");
 function openUpg() {
   const es = (typeof lang === "string" ? lang : document.documentElement.lang) === "es", T = (en, s) => es ? s : en;
@@ -269,10 +299,15 @@ function openUpg() {
 function unlock(code) {
   // phone keyboards add capitals, spaces or a full stop; some people paste the whole link
   if (String(code || "").toLowerCase().replace(/^.*code=/, "").replace(/[^a-z0-9]/g, "") !== "vani") return false;
-  proNow = true; try { localStorage.setItem("vani_pro", "1"); } catch {}
-  document.body.classList.add("pro"); return true;
+  proNow = true; document.body.classList.add("pro"); keepPro();
+  try { proTabs && proTabs.postMessage("pro"); } catch {}
+  return true;
 }
-document.body.classList.toggle("pro", isPro());
+if (isPro()) { showPro(); keepPro(); } else proDB().then(ok => { if (ok) { showPro(); keepPro(); } });
+// paying opens a second tab: the first one learns about the unlock from it
+if (proTabs) proTabs.onmessage = showPro;
+const recheckPro = () => { if (isPro()) showPro(); else proDB().then(ok => ok && showPro()); };
+addEventListener("focus", recheckPro); addEventListener("pageshow", recheckPro);
 document.querySelector("#top .tools").append(document.getElementById("pro"));
 document.getElementById("pro").onclick = openUpg;
 document.getElementById("pro").setAttribute("aria-label", "Vani Pro");
