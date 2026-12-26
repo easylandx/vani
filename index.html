@@ -1664,7 +1664,11 @@ function sendLinks() {
   if (!phone) { wa.target = "_blank"; wa.rel = "noopener"; }
   const q = ["subject=" + enc(es ? "Una idea de diseño para su web" : "A design idea for your website"), "body=" + enc(msg.replace(/\n/g, "\r\n"))];
   if ($("scc").value.trim()) q.unshift("cc=" + enc($("scc").value.trim()).replace(/%40/g, "@"));
-  $("goMail").href = "mailto:" + enc($("smail").value.trim()).replace(/%40/g, "@") + "?" + q.join("&");
+  const mail = $("goMail"), to = enc($("smail").value.trim()).replace(/%40/g, "@");
+  // on a computer the proposal opens as a Gmail draft in a new tab; on a phone, in the mail app
+  mail.href = phone ? "mailto:" + to + "?" + q.join("&")
+    : "https://mail.google.com/mail/?view=cm&fs=1&to=" + to + "&" + q.join("&").replace(/(^|&)subject=/, "$1su=");
+  if (!phone) { mail.target = "_blank"; mail.rel = "noopener"; }
 }
 const linkMark = () => /^es/i.test(content.lang) ? "[enlace]" : "[link]";
 $("send").onclick = () => {
