@@ -114,6 +114,18 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   gtag('js', new Date());
   gtag('config', 'G-C32H6BV2R3');
 </script>
+<style>
+.socrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.socrow button.soc{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;box-shadow:0 2px 6px #0003}
+.socrow button.soc::before{content:"";width:22px;height:22px;background:#fff;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.socrow .busy{opacity:.45}
+.socrow button#shareX{background:#000;--i:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA2LjcuMiBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyNCBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZD0iTTM4OS4yIDQ4aDcwLjZMMzA1LjYgMjI0LjIgNDg3IDQ2NEgzNDVMMjMzLjcgMzE4LjYgMTA2LjUgNDY0SDM1LjhMMjAwLjcgMjc1LjUgMjYuOCA0OEgxNzIuNEwyNzIuOSAxODAuOSAzODkuMiA0OHpNMzY0LjQgNDIxLjhoMzkuMUwxNTEuMSA4OGgtNDJMMzY0LjQgNDIxLjh6Ii8+PC9zdmc+)}
+.socrow button#shareFb{background:#1877f2;--i:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMjAgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA2LjcuMiBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyNCBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZD0iTTgwIDI5OS4zVjUxMkgxOTZWMjk5LjNoODYuNWwxOC05Ny44SDE5NlYxNjYuOWMwLTUxLjcgMjAuMy03MS41IDcyLjctNzEuNWMxNi4zIDAgMjkuNCAuNCAzNyAxLjJWNy45QzI5MS40IDQgMjU2LjQgMCAyMzYuMiAwQzEyOS4zIDAgODAgNTAuNSA4MCAxNTkuNHY0Mi4xSDE0djk3LjhIODB6Ii8+PC9zdmc+)}
+.socrow button#shareIg{background:radial-gradient(circle at 30% 107%,#fdf497 0,#fd5949 45%,#d6249f 60%,#285aeb 90%);--i:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDggNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA2LjcuMiBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyNCBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZD0iTTIyNC4xIDE0MWMtNjMuNiAwLTExNC45IDUxLjMtMTE0LjkgMTE0LjlzNTEuMyAxMTQuOSAxMTQuOSAxMTQuOVMzMzkgMzE5LjUgMzM5IDI1NS45IDI4Ny43IDE0MSAyMjQuMSAxNDF6bTAgMTg5LjZjLTQxLjEgMC03NC43LTMzLjUtNzQuNy03NC43czMzLjUtNzQuNyA3NC43LTc0LjcgNzQuNyAzMy41IDc0LjcgNzQuNy0zMy42IDc0LjctNzQuNyA3NC43em0xNDYuNC0xOTQuM2MwIDE0LjktMTIgMjYuOC0yNi44IDI2LjgtMTQuOSAwLTI2LjgtMTItMjYuOC0yNi44czEyLTI2LjggMjYuOC0yNi44IDI2LjggMTIgMjYuOCAyNi44em03Ni4xIDI3LjJjLTEuNy0zNS45LTkuOS02Ny43LTM2LjItOTMuOS0yNi4yLTI2LjItNTgtMzQuNC05My45LTM2LjItMzctMi4xLTE0Ny45LTIuMS0xODQuOSAwLTM1LjggMS43LTY3LjYgOS45LTkzLjkgMzYuMXMtMzQuNCA1OC0zNi4yIDkzLjljLTIuMSAzNy0yLjEgMTQ3LjkgMCAxODQuOSAxLjcgMzUuOSA5LjkgNjcuNyAzNi4yIDkzLjlzNTggMzQuNCA5My45IDM2LjJjMzcgMi4xIDE0Ny45IDIuMSAxODQuOSAwIDM1LjktMS43IDY3LjctOS45IDkzLjktMzYuMiAyNi4yLTI2LjIgMzQuNC01OCAzNi4yLTkzLjkgMi4xLTM3IDIuMS0xNDcuOCAwLTE4NC44ek0zOTguOCAzODhjLTcuOCAxOS42LTIyLjkgMzQuNy00Mi42IDQyLjYtMjkuNSAxMS43LTk5LjUgOS0xMzIuMSA5cy0xMDIuNyAyLjYtMTMyLjEtOWMtMTkuNi03LjgtMzQuNy0yMi45LTQyLjYtNDIuNi0xMS43LTI5LjUtOS05OS41LTktMTMyLjFzLTIuNi0xMDIuNyA5LTEzMi4xYzcuOC0xOS42IDIyLjktMzQuNyA0Mi42LTQyLjYgMjkuNS0xMS43IDk5LjUtOSAxMzIuMS05czEwMi43LTIuNiAxMzIuMSA5YzE5LjYgNy44IDM0LjcgMjIuOSA0Mi42IDQyLjYgMTEuNyAyOS41IDkgOTkuNSA5IDEzMi4xczIuNyAxMDIuNy05IDEzMi4xeiIvPjwvc3ZnPg==)}
+.socrow button#shareIn{background:#0a66c2;--i:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDggNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA2LjcuMiBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyNCBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZD0iTTEwMC4yOCA0NDhINy40VjE0OC45aDkyLjg4ek01My43OSAxMDguMUMyNC4wOSAxMDguMSAwIDgzLjUgMCA1My44YTUzLjc5IDUzLjc5IDAgMCAxIDEwNy41OCAwYzAgMjkuNy0yNC4xIDU0LjMtNTMuNzkgNTQuM3pNNDQ3LjkgNDQ4aC05Mi42OFYzMDIuNGMwLTM0LjctLjctNzkuMi00OC4yOS03OS4yLTQ4LjI5IDAtNTUuNjkgMzcuNy01NS42OSA3Ni43VjQ0OGgtOTIuNzhWMTQ4LjloODkuMDh2NDAuOGgxLjNjMTIuNC0yMy41IDQyLjY5LTQ4LjMgODcuODgtNDguMyA5NCAwIDExMS4yOCA2MS45IDExMS4yOCAxNDIuM1Y0NDh6Ii8+PC9zdmc+)}
+.socrow button#sendWa{background:#25d366;--i:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDggNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA2LjcuMiBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyNCBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZD0iTTM4MC45IDk3LjFDMzM5IDU1LjEgMjgzLjIgMzIgMjIzLjkgMzJjLTEyMi40IDAtMjIyIDk5LjYtMjIyIDIyMiAwIDM5LjEgMTAuMiA3Ny4zIDI5LjYgMTExTDAgNDgwbDExNy43LTMwLjljMzIuNCAxNy43IDY4LjkgMjcgMTA2LjEgMjdoLjFjMTIyLjMgMCAyMjQuMS05OS42IDIyNC4xLTIyMiAwLTU5LjMtMjUuMi0xMTUtNjcuMS0xNTd6bS0xNTcgMzQxLjZjLTMzLjIgMC02NS43LTguOS05NC0yNS43bC02LjctNC02OS44IDE4LjNMNzIgMzU5LjJsLTQuNC03Yy0xOC41LTI5LjQtMjguMi02My4zLTI4LjItOTguMiAwLTEwMS43IDgyLjgtMTg0LjUgMTg0LjYtMTg0LjUgNDkuMyAwIDk1LjYgMTkuMiAxMzAuNCA1NC4xIDM0LjggMzQuOSA1Ni4yIDgxLjIgNTYuMSAxMzAuNSAwIDEwMS44LTg0LjkgMTg0LjYtMTg2LjYgMTg0LjZ6bTEwMS4yLTEzOC4yYy01LjUtMi44LTMyLjgtMTYuMi0zNy45LTE4LTUuMS0xLjktOC44LTIuOC0xMi41IDIuOC0zLjcgNS42LTE0LjMgMTgtMTcuNiAyMS44LTMuMiAzLjctNi41IDQuMi0xMiAxLjQtMzIuNi0xNi4zLTU0LTI5LjEtNzUuNS02Ni01LjctOS44IDUuNy05LjEgMTYuMy0zMC4zIDEuOC0zLjcuOS02LjktLjUtOS43LTEuNC0yLjgtMTIuNS0zMC4xLTE3LjEtNDEuMi00LjUtMTAuOC05LjEtOS4zLTEyLjUtOS41LTMuMi0uMi02LjktLjItMTAuNi0uMi0zLjcgMC05LjcgMS40LTE0LjggNi45LTUuMSA1LjYtMTkuNCAxOS0xOS40IDQ2LjMgMCAyNy4zIDE5LjkgNTMuNyAyMi42IDU3LjQgMi44IDMuNyAzOS4xIDU5LjcgOTQuOCA4My44IDM1LjIgMTUuMiA0OSAxNi41IDY2LjYgMTMuOSAxMC43LTEuNiAzMi44LTEzLjQgMzcuNC0yNi40IDQuNi0xMyA0LjYtMjQuMSAzLjItMjYuNC0xLjMtMi41LTUtMy45LTEwLjUtNi42eiIvPjwvc3ZnPg==)}
+.socrow button#saveImg{width:auto;border-radius:99px;padding:10px 16px;font-weight:700}#shMsg{margin:0 0 12px;font-size:.9rem;overflow-wrap:anywhere}#shMsg:empty{display:none}
+</style>
 </head>
 <body>
 <main>
@@ -179,6 +191,8 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
       <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button><button type="button" class="main" id="send">Send to owner</button><button type="button" id="ba" aria-pressed="false">Before / After</button>
     </div>
   </div>
+  <div class="socrow"><button type="button" id="saveImg">⬇ Save image</button><button type="button" id="shareX" class="soc" aria-label="Post on X" title="X"></button><button type="button" id="shareFb" class="soc" aria-label="Post on Facebook" title="Facebook"></button><button type="button" id="shareIg" class="soc" aria-label="Post on Instagram" title="Instagram"></button><button type="button" id="shareIn" class="soc" aria-label="Post on LinkedIn" title="LinkedIn"></button><button type="button" id="sendWa" class="soc" aria-label="Send on WhatsApp" title="WhatsApp"></button></div>
+  <p id="shMsg" role="status"></p>
   <label class="row" style="margin-bottom:12px">Headline <input id="headline" type="text" maxlength="90" style="flex:1;min-width:0"></label>
   <p id="why" hidden style="margin:0 0 12px;font-size:.9rem"></p>
   <details id="bizBox" style="margin-bottom:12px"><summary>Business details (address, hours, map)</summary>
@@ -225,6 +239,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <p id="sendStatus" role="status"></p>
 <div id="sendStep" hidden><div class="row"><a class="go wapp" id="goWa">Open WhatsApp</a><a class="go" id="goMail">Open email</a></div></div>
 </div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@2.6.6/dist/html2canvas-pro.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <button type="button" id="pro">⭐</button>
@@ -2222,6 +2237,132 @@ function renderCmp() {
   $("origA").hidden = !original.url; if (original.url) $("origA").href = original.url;
   fitCmp();
 }
+/* ---------- save the picture and share on social apps (from Dropz) ---------- */
+let shot = null, shotFailed = false, shotTimer, shotRun = 0;
+const SOCIAL = { x: "shareX", fb: "shareFb", ig: "shareIg", in: "shareIn", wa: "sendWa" };
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const busyShot = on => ["saveImg", ...(isPhone() ? [] : ["shareX", "sendWa"])].forEach(id => $(id).classList.toggle("busy", on));
+function queueShot() { shot = null; shotFailed = false; shotRun++; $("shMsg").textContent = ""; $("saveImg").textContent = TT("⬇ Save image", "⬇ Guardar imagen"); busyShot(true); clearTimeout(shotTimer); shotTimer = setTimeout(makeShot, 1200); }
+const within = (job, ms) => Promise.race([job, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+const TT = (en, es) => lang === "es" ? es : en;
+const dataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+// a still copy of the page: no scripts, and pictures fetched through the worker so they can be drawn
+async function inert(html) {
+  const d = new DOMParser().parseFromString(html, "text/html");
+  d.querySelectorAll("script,noscript,iframe,object,embed,meta[http-equiv]").forEach(x => x.remove());
+  d.querySelectorAll("*").forEach(x => [...x.attributes].forEach(a => { if (/^on/i.test(a.name)) x.removeAttribute(a.name); }));
+  await Promise.all([...d.images].filter(i => /^https?:/i.test(i.getAttribute("src"))).slice(0, 24).map(async i => {
+    const got = await getImage(i.getAttribute("src"));
+    if (got) { i.setAttribute("src", await dataUrl(got.blob)); i.removeAttribute("srcset"); i.removeAttribute("loading"); }
+  }));
+  d.head.insertAdjacentHTML("afterbegin", `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`);
+  return "<!doctype html>" + d.documentElement.outerHTML + STILL;
+}
+async function fullShot() {
+  const fr = document.createElement("iframe"), w = devW, base = devH;
+  fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
+  fr.style.cssText = `position:fixed;left:-10000px;top:0;border:0;width:${w}px;height:${base}px`;
+  try {
+    const html = await inert(pinVh(linked()));
+    const loaded = new Promise(r => fr.onload = r);
+    fr.srcdoc = html; document.body.append(fr); await within(loaded, 15000);
+    const d = fr.contentDocument;
+    await within(Promise.all([d.fonts.ready, ...[...d.images].map(im => im.decode().catch(() => {}))]), 5000).catch(() => {});
+    // same rule as the page itself: a title shrinks until its longest word fits
+    d.querySelectorAll("h1,h2,h3").forEach(h => { let z = parseFloat(fr.contentWindow.getComputedStyle(h).fontSize); while (z > 12 && h.scrollWidth > h.clientWidth + 1) h.style.setProperty("font-size", --z + "px", "important"); });
+    const h = Math.ceil(Math.max(d.documentElement.getBoundingClientRect().height, d.body.scrollHeight)) || base; fr.style.height = h + "px";
+    const scale = Math.min(w < 600 ? 1080 / w : 1.5, Math.sqrt(16e6 / (w * h)));
+    const page = await html2canvas(d.documentElement, { width: w, height: h, windowWidth: w, windowHeight: h, scale, useCORS: true, logging: false, backgroundColor: "#ffffff" });
+    return await new Promise(r => page.toBlob(r, "image/png"));
+  } finally { fr.remove(); }
+}
+async function makeShot() {
+  const run = shotRun;
+  try {
+    const b = await within(fullShot(), 45000); /* a slow phone still gets the real page */
+    if (!b) throw new Error("empty picture");
+    if (run !== shotRun) return;
+    shot = b; busyShot(false);
+  } catch (e) {
+    console.error(e);
+    if (run !== shotRun) return;
+    shotFailed = true; busyShot(false); $("shMsg").textContent = tell("failed");
+  }
+}
+const imageFile = () => shot && new File([shot], (slugify(content.site.split(",")[0]) || "website") + ".png", { type: "image/png" });
+function saveShot(file) { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+const SHMSG = {
+  imgPaste: ["Image copied: press Ctrl+V (⌘V on Mac) to paste it into your message.", "Imagen copiada: pulsa Ctrl+V (⌘V en Mac) para pegarla en tu mensaje."],
+  imgSaved: ["Your browser could not copy the image, so it was downloaded: attach it to your message.", "Tu navegador no pudo copiar la imagen, así que se ha descargado: adjúntala a tu mensaje."],
+  wait: ["Preparing the image… tap the button again in a moment.", "Preparando la imagen… pulsa el botón otra vez en un momento."],
+  paste: ["Message with your link copied: paste it into your post.", "Mensaje con tu enlace copiado: pégalo en tu publicación."],
+  igDesk: ["Message with your link copied and image downloaded: add both to your post.", "Mensaje con tu enlace copiado e imagen descargada: añade ambos a tu publicación."],
+  manual: ["Copy this text into your post:", "Copia este texto en tu publicación:"],
+  failed: ["The picture could not be made. Tap Save image to try again.", "No se pudo crear la imagen. Pulsa Guardar imagen para intentarlo de nuevo."],
+  saveIos: ["Tap Save Image in the menu.", "Pulsa Guardar imagen en el menú."],
+  publish: ["Publish the page first (Publish online), so there is a link to post.", "Publica primero la página (Publicar en internet) para tener un enlace."],
+  saved: ["Image saved to your downloads.", "Imagen guardada en tus descargas."] };
+const tell = k => TT(...SHMSG[k]);
+// what every button posts: the message and the published address, if there is one
+function postData() {
+  const from = original.url || content.base || "";
+  const done = justPublished?.content === content ? justPublished : from && pubList().find(x => x.from === from);
+  const url = done ? done.url : "", name = content.site.split(",")[0];
+  const text = TT(`A new design idea for the ${name} website`, `Una idea de diseño para la web de ${name}`);
+  return { url, full: [text, url].filter(Boolean).join("\n") };
+}
+const openTab = href => window.open(href, "_blank", "noopener");
+const copyImage = file => { try { return navigator.clipboard.write([new ClipboardItem({ "image/png": file })]); } catch (e) { return Promise.reject(e); } };
+function shareTo(site) {
+  const { url, full } = postData(), text = encodeURIComponent(full), u = encodeURIComponent(url);
+  const say = k => { $("shMsg").textContent = k ? tell(k) : ""; };
+  const copyThen = k => {
+    const manual = () => { say("manual"); $("shMsg").textContent += " " + full; };
+    try { navigator.clipboard.writeText(full).then(() => say(k), manual); } catch { manual(); }
+  };
+  say("");
+  // Facebook and LinkedIn can only post an address
+  if ((site === "fb" || site === "in") && !url) return say("publish");
+  /* X and WhatsApp: message and link are pre-filled, the picture goes to the clipboard.
+     WhatsApp opens the app on phones and WhatsApp Web on computers. */
+  if (site === "wa" || site === "x") {
+    const file = imageFile(), pc = !isPhone();
+    const go = () => {
+      if (site === "x") openTab("https://x.com/intent/post?text=" + text);
+      else if (pc) openTab("https://web.whatsapp.com/send?text=" + text);
+      else location.href = "whatsapp://send?text=" + text;
+    };
+    if (!file) return pc && !shotFailed ? say("wait") : go();
+    const copied = copyImage(file).then(() => say("imgPaste"), () => { if (pc) { saveShot(file); say("imgSaved"); } });
+    /* the copy must finish before the new tab takes the focus; Safari only opens tabs right on the tap */
+    if (/^((?!chrome|chromium|crios|fxios|android).)*safari/i.test(navigator.userAgent)) go(); else copied.finally(go);
+    return;
+  }
+  /* Facebook and LinkedIn take only the link from another page, so the whole message is copied too */
+  if (site === "fb") { copyThen("paste"); return void openTab("https://www.facebook.com/sharer/sharer.php?u=" + u); }
+  if (site === "in") { copyThen("paste"); return void openTab("https://www.linkedin.com/sharing/share-offsite/?url=" + u); }
+  /* Instagram has no share link: phones get the share sheet with the message, computers a copy and the picture */
+  if (isPhone() && navigator.share) return void navigator.share({ text: full }).catch(e => { if (e.name !== "AbortError") copyThen("paste"); });
+  const file = !isPhone() && imageFile();
+  if (file) saveShot(file);
+  copyThen(file ? "igDesk" : "paste");
+  openTab("https://www.instagram.com/");
+}
+for (const [site, id] of Object.entries(SOCIAL)) $(id).onclick = () => shareTo(site);
+$("saveImg").onclick = () => {
+  const file = imageFile(), say = k => { $("shMsg").textContent = tell(k); };
+  if (!file) { if (shotFailed) queueShot(); return say("wait"); }
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) { say("saveIos"); return navigator.share({ files: [file] }).catch(() => {}); }
+  saveShot(file); say("saved");
+};
+$("saveImg").onclick = () => {
+  const file = imageFile(), say = k => { $("shMsg").textContent = tell(k); };
+  if (!file) { if (shotFailed) queueShot(); return say("wait"); }
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) { say("saveIos"); return navigator.share({ files: [file] }).catch(() => {}); }
+  saveShot(file); say("saved");
+};
+// a new picture whenever the preview changes
+new MutationObserver(() => { if (output) queueShot(); }).observe($("pv"), { attributes: true, attributeFilter: ["srcdoc"] });
 new MutationObserver(renderCmp).observe($("pv"), { attributes: true, attributeFilter: ["srcdoc"] });
 $("ba").onclick = () => {
   const on = !comparing();
