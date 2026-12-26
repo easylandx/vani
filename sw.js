@@ -1,5 +1,5 @@
 // network first, so a new upload shows at once; the cache is only for offline
-const CACHE = "vani-v70";
+const CACHE = "vani-v72";
 const FILES = ["./", "index.html", "manifest.webmanifest", "favicon.svg", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys()
