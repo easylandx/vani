@@ -171,6 +171,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
       <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button><button type="button" class="main" id="send">Send to owner</button><button type="button" id="ba" aria-pressed="false">Before / After</button>
     </div>
   </div>
+  <label class="row" style="margin-bottom:12px">Headline <input id="headline" type="text" maxlength="90" style="flex:1;min-width:0"></label>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
   <div class="row" style="margin-bottom:12px"><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select></div>
   <details id="pubBox"><summary>Publish online (free, on Surge.sh)</summary>
@@ -259,7 +260,25 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // WordPress codes that the original site failed to turn into content, such as [logo_showcase id="2665"]
 const SHORTCODE = /\[\/?(?:[a-z0-9]+(?:[_-][a-z0-9]+)+|[a-z][a-z0-9]*(?=\s+\w+=))(?:\s[^\[\]]*)?\/?\]/gi;
-const clean = s => s.replace(SHORTCODE, " ").replace(/\s+/g, " ").trim();
+// WordPress taglines and credits are not about the business: "Just another WordPress site", "Proudly powered by WordPress"
+const WP = /(just another wordpress(\.com)?\s+(site|weblog|blog)|otro sitio (realizado|más) (con|de) wordpress(\.com)?|otro sitio wordpress|un sitio (más )?de wordpress|(proudly )?powered by wordpress(\.(com|org))?|funciona (gracias a|con) wordpress|(creado|hecho|desarrollado) (con|por|en) wordpress)\.?/giu;
+const clean = s => {
+  let t = s.replace(SHORTCODE, " "); const u = t.replace(WP, " ");
+  if (u !== t) t = u.replace(/^[\s|\-–—:·,]+|[\s|\-–—:·,]+$/g, "");
+  return t.replace(/\s+/g, " ").trim();
+};
+// the sample post and credit links that come with a new WordPress site
+const WP_POST = /^¡?(hello,? world|hola,? mundo)!?$|^(welcome to wordpress\. this is your first post|bienvenid[oa] a wordpress\. esta es tu primera entrada)/i;
+const WP_LINK = /^https?:\/\/([a-z]{2}(-[a-z]{2})?\.)?wordpress\.(org|com)\/?(\?.*)?$/i;
+const wpJunk = x => WP_POST.test(x.text || x.label || "") || WP_LINK.test(x.href || "") && (x.type === "link" || !x.type);
+// "Home - Smith Dental" or "Bienvenidos a Tins": drop the words that say nothing
+function tidyTitle(t) {
+  const EMPTY = /^(home( ?page)?|inicio|portada|p[aá]gina (principal|de inicio)|welcome|bienvenid[oa]s?|(our|nuestr[ao])? ?(web ?site|web|p[aá]gina( web)?|sitio( web)?))[!¡.]*$/i;
+  const all = t.split(/\s+[|\-–—·]\s+|\s*\|\s*/), parts = all.map(x => x.replace(/^¡?(welcome to|bienvenid[oa]s? (a|al))\s+/i, "").trim()).filter(x => x && !EMPTY.test(x));
+  if (parts.join("") === all.join("")) return t;
+  const out = parts.join(" - ");
+  return out ? out[0].toUpperCase() + out.slice(1) : "";
+}
 const words = s => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
 
 function safeUrl(raw, base) {
@@ -526,16 +545,16 @@ function extract(html, pageUrl) {
 
   const h1 = blocks.find(b => b.type === "h" && b.level === 1);
   const host = new URL(base || "https://page.local").hostname;
-  const title = [h1?.text, meta("og:title"), doc.title, meta("og:site_name")].map(t => clean(t || "")).find(t => t && !DOMAIN.test(t)) || nameFromHost(host);
+  const title = [h1?.text, meta("og:title"), doc.title, meta("og:site_name")].map(t => tidyTitle(clean(t || ""))).find(t => t && !DOMAIN.test(t)) || nameFromHost(host);
   const uniq = a => [...new Map(a.map(l => [l.label + l.href, l])).values()];
   const hero = safeUrl(meta("og:image"), base);
   const color = /^#[0-9a-f]{6}$/i.test(meta("theme-color")) ? meta("theme-color") : "";
   // bare "Instagram" style buttons move to the footer row, so they are not listed twice
   const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
   const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
-  const keep = blocks.filter(b => !(b.type === "link" && (repeated(b) || share(b.href))));
-  return { social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: meta("description") || meta("og:description"), lang: doc.documentElement.lang || "en",
-    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l)), foot: uniq(foot).filter(l => !repeated(l)), hero, color, base };
+  const keep = blocks.filter(b => !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
+  return { social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: clean(meta("description") || meta("og:description") || ""), lang: doc.documentElement.lang || "en",
+    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l)), hero, color, base };
 }
 
 /* ---------- 2. restructure into sections ---------- */
@@ -726,7 +745,7 @@ function checkDesign(d, count) {
   }
   return { business: short(String(d.business || ""), 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
     style: LOOKS.includes(d.style) ? d.style : "", keep: (Array.isArray(d.keep) ? d.keep : []).filter(i => Number.isInteger(i) && i >= 0 && i < count).slice(0, 3),
-    headline: short(String(d.headline || ""), 70), action: [clean(String(d.action || ""))].find(t => t.length <= 28) || "",
+    headline: shortHead(String(d.headline || "")), action: [clean(String(d.action || ""))].find(t => t.length <= 28) || "",
     head: oneOf(d.headingFont, Object.keys(FONTS)), text: oneOf(d.bodyFont, Object.keys(FONTS)), hero: oneOf(d.hero, ["split", "center", "statement"]), order, layouts };
 }
 
@@ -756,6 +775,16 @@ function short(text, max) {
   let out = "";
   for (const part of t.match(/[^.!?]+[.!?]+(\s|$)/g) || []) { if ((out + part).length > max) break; out += part; }
   return out.trim() || t.slice(0, max).replace(/\s+\S*$/, "") + "…";
+}
+// a headline is shortened at a comma or a colon, never left hanging with "…"
+function shortHead(text, max = 70) {
+  const t = clean(text || "");
+  if (t.length <= max) return t;
+  const head = t.slice(0, max + 1), at = Math.max(...[",", ":", ";", " - ", " – ", " | "].map(m => head.lastIndexOf(m)));
+  let out = at >= 20 ? head.slice(0, at) : head.replace(/\s+\S*$/, "");
+  const TAIL = /[\s,:;\-–|]+$|\s+(y|e|o|and|or|de|del|con|with|en|in|para|for|por|a|al|the|la|el|los|las|un|una|your|tu|su)$/i;
+  while (TAIL.test(out)) out = out.replace(TAIL, "");
+  return out;
 }
 const SIZES = new Map();
 function photo(b) {
@@ -1028,7 +1057,7 @@ function focus(c, key, design) {
   const loud = base.loud, onLoud = ink(loud);
   const { head, text } = look;
   const fonts = [...new Set([head, text, ...(look === STYLES.collage ? ["Caveat"] : [])])].map(f => "family=" + (f === "Bricolage Grotesque" ? "Bricolage+Grotesque:opsz,wght@12..96,400..800" : FONTS[f])).join("&");
-  const title = ai && design.headline ? design.headline : short(c.title, 90);
+  const title = c.headline || (ai && design.headline ? design.headline : shortHead(c.title, 90));
   const lead = short(e.s.lead?.text || c.desc, 160);
   const go = e.action ? btn(e.action, "go") : "";
   const phone = look.ask && /(?:wa\.me\/\+?|phone=\+?)(\d{6,})/.exec(c.whatsapp || "")?.[1], es = !/^en/i.test(c.lang);
@@ -1436,7 +1465,8 @@ async function read(url, live = () => true) {
 }
 
 let design = null, better = null, job = 0;
-const current = () => better && $("copy").checked ? better.content : content;
+let ownHeadline = ""; // typed by the person; it wins over the proposed one
+const current = () => { const c = better && $("copy").checked ? better.content : content; return ownHeadline ? { ...c, headline: ownHeadline } : c; };
 function show() {
   keepLook();
   const page = pages[+$("pages").value || 0];
@@ -1453,6 +1483,9 @@ function show() {
   const stat = (n, label) => `<li><b>${n}</b>${L(label)}</li>`;
   $("stats").innerHTML = stat(words(before), "words on the original") + stat(words(now.textContent), "words on the new page") + stat(now.querySelectorAll("img").length, "images shown");
   $("styles").value = theme;
+  const home = !page || page === pages[0], field = $("headline");
+  field.disabled = !home;
+  if (document.activeElement !== field) field.value = (now.querySelector("h1")?.textContent || "").replace(/\s+/g, " ").trim();
   const list = better && $("copy").checked ? better.changes : [];
   $("changes").hidden = !list.length;
   $("changesN").textContent = L(list.length + " paragraphs rewritten. Check them before publishing.");
@@ -1462,13 +1495,15 @@ let aiLabel = "AI design";
 function aiButton(label, busy) {
   const b = $("styles").querySelector('[value="ai"]'); aiLabel = label; b.textContent = L(label); b.disabled = busy; $("again").disabled = busy;
 }
-// the AI headline must keep the services and the place named in the original title, or the original stays
+// the AI headline must keep the place in the title, and at least half of its words must come from the page
 const plain = t => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-function keepsSubject(headline, title) {
-  const main = String(title).split(/\s[|–—-]\s|\|/)[0], got = new Set(plain(headline).match(/[\p{L}\d]+/gu) || []);
-  const keys = [...new Set((plain(main).match(/[\p{L}\d]{3,}/gu) || []).filter(w => !/^(and|the|for|with|your|our|los|las|del|con|para|por|una|sus)$/.test(w)))];
-  const place = /(?:^|\s)(?:en|in)\s+(\p{Lu}[\p{L}-]+)/u.exec(main)?.[1];
-  return (!place || got.has(plain(place))) && keys.filter(w => got.has(w)).length * 2 >= keys.length;
+function keepsSubject(headline, c) {
+  const got = new Set(plain(headline).match(/[\p{L}\d]+/gu) || []);
+  const keys = [...got].filter(w => w.length > 3 && !/^(with|your|from|that|this|para|como|desde|sobre|nuestr[oa]s?|home|inicio|welcome|bienvenid[oa]s?|wordpress)$/.test(w));
+  const source = plain([c.title, c.desc, c.site, ...c.blocks.map(b => b.text || "")].join(" "));
+  const main = c.title.split(/\s[|–—-]\s|\|/)[0], place = /(?:^|\s)(?:en|in)\s+(\p{Lu}[\p{L}-]+)/u.exec(main)?.[1];
+  // the first five letters, so that "cortes" also matches "corte"
+  return (!place || got.has(plain(place))) && keys.length > 0 && keys.filter(w => source.includes(w.slice(0, 5))).length * 2 >= keys.length;
 }
 let waiting = null; // an AI design that has arrived but has not been viewed
 function useDesign(d) {
@@ -1489,7 +1524,9 @@ async function direct(id, asked) {
     if (!next.style || next.style === last) { const safe = LOOKS.filter(k => !["zero", "ambient", "anti", "room", "decay"].includes(k)); next.style = last ? safe[(safe.indexOf(last) + 1) % safe.length] : "bento"; }
     const source = content.title + content.desc + content.blocks.map(b => b.text || "").join(" ");
     if ((next.headline.match(/\d+/g) || []).some(n => !source.includes(n))) next.headline = "";
-    if (!keepsSubject(next.headline, content.title)) next.headline = "";
+    if (!keepsSubject(next.headline, content)) next.headline = "";
+    // WordPress is only named when the business itself talks about it
+    if (/word\s?press/i.test(next.headline) && !/word\s?press/i.test(content.title + content.desc)) next.headline = "";
     // swap the page only when the person asked for it and has not picked another style since
     if (asked && theme === before) useDesign(next);
     else { waiting = next; $("ready").hidden = false; say("Ready."); }
@@ -1532,7 +1569,7 @@ function redesign(html, url, kept) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; waiting = null; $("ready").hidden = true; theme = (kept?.theme !== "bento" || kept.picked) && kept?.theme || suitedLook(c); aiButton("AI design", false); say(note || "Ready."); const id = ++job;
+  content = c; const note = listNote; listNote = ""; design = kept?.design || null; ownHeadline = (kept || past.find(x => x.url === url))?.headline || ""; better = null; waiting = null; $("ready").hidden = true; theme = (kept?.theme !== "bento" || kept.picked) && kept?.theme || suitedLook(c); aiButton("AI design", false); say(note || "Ready."); const id = ++job;
   original = { html, url: url || "" };
   if (url && !kept) remember(url, html);
   viewing = url || ""; syncHist();
@@ -1581,6 +1618,13 @@ for (const [group, looks] of Object.entries(MENU)) {
 $("styles").add(new Option("Everything on one page", "minimal"));
 $("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && waiting) return useDesign(waiting); if (k === "ai" && !design) { $("styles").value = theme; return direct(job, true); } theme = k; const p = past.find(x => x.url === viewing); if (p) p.picked = true; show(); };
 $("again").onclick = () => direct(job, true);
+let headTimer = 0;
+$("headline").oninput = () => {
+  ownHeadline = $("headline").value.trim();
+  const p = past.find(x => x.url === viewing); if (p) { p.headline = ownHeadline; savePast(); }
+  clearTimeout(headTimer); headTimer = setTimeout(show, 300);
+};
+$("headline").onchange = show;
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 /* ---------- preview like Dropz: the whole page at a real width, scaled to fit, and the site's pages can be clicked ---------- */
 let devW = 1280, devH = 800, pageH = 0;
@@ -1730,7 +1774,7 @@ async function openPast(n) {
   viewing = p.url; $("url").value = p.url; $("copy").checked = false; openList(false); syncHist();
   const html = await pageStore("readonly", s => s.get(p.url));
   if (mine !== pick) return;
-  const kept = { theme: p.theme, design: p.design };
+  const kept = { theme: p.theme, design: p.design, headline: p.headline };
   if (html) { try { redesign(html, p.url, kept); } catch (e) { $("out").hidden = true; say(e.message, true); } return; }
   $("out").hidden = true; /* so the site before is not taken for this one */
   say("Reading the page…");
@@ -1862,6 +1906,7 @@ const ES = {
   "This browser is not saving your history. Check private mode and the site data settings.": "Este navegador no está guardando tu historial. Revisa el modo privado y los ajustes de datos de sitios.",
   "Before / After": "Antes / Después", "Before": "Antes", "After": "Después", "Open original ↗": "Abrir original ↗",
   "Send to owner": "Enviar al propietario", "Publish preview": "Publicar vista previa", "Preview name": "Nombre de la vista previa",
+  "Headline": "Titular",
   "First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.": "Primero Vani publica una vista previa. Va marcada como propuesta y pide a los buscadores que no la incluyan. Cualquiera con el enlace puede verla.",
   "Owner’s WhatsApp (with country code)": "WhatsApp del propietario (con prefijo)", "Owner’s email": "Email del propietario", "Copy to": "Copia a", "Message": "Mensaje",
   "Open WhatsApp": "Abrir WhatsApp", "Open email": "Abrir email",
