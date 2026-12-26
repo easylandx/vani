@@ -183,7 +183,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 34.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 35.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -290,6 +290,25 @@ function contacts(doc, base) {
 // news, articles and blog posts are temporary: they never go into a proposal (social links are read first)
 const TEMP = /(^|\s)(art[ií]culos?|noticias|actualidad|novedades|blog|news|articles|(latest|recent) (posts|stories)|[uú]ltimas (entradas|publicaciones)|entradas recientes|prensa|in the press)(?=\s|$|[!:.])/i;
 const TEMP_URL = /\/(blog|news|noticias|articulos|art[ií]culos|articles|actualidad|category|20\d\d\/\d\d)(\/|\?|#|$)/i;
+// shops often put a product's photo above its name: move the name to the top of its own box, so both stay together
+function pairCards(doc) {
+  const HS = "h1,h2,h3,h4,h5,h6";
+  doc.body.querySelectorAll("h2,h3,h4,h5,h6").forEach(head => {
+    let box = head;
+    while (box.parentElement && !/^(BODY|MAIN)$/.test(box.parentElement.tagName) && box.parentElement.querySelectorAll(HS).length === 1) box = box.parentElement;
+    const pics = [...box.querySelectorAll("img")].filter(i => !(+i.getAttribute("width") && +i.getAttribute("width") <= 64));
+    if (box !== head && pics.length === 1 && head.compareDocumentPosition(pics[0]) & Node.DOCUMENT_POSITION_PRECEDING) box.prepend(head);
+  });
+}
+// "your browser has no JavaScript" warnings are not page content
+function dropWarnings(doc) {
+  const WARN = /javascript.{0,120}(desactivad|deshabilitad|habilite|active|disabled|enable)|(enable|activ[ae]|habilit[ae]|requires?|necesita).{0,40}javascript/i;
+  doc.body.querySelectorAll("div,p,span,section,aside").forEach(e => {
+    const t = e.textContent.replace(/\s+/g, " ").trim();
+    if (t.length < 300 && WARN.test(t) && !e.querySelector("img,h1,h2,h3")) e.remove();
+  });
+}
+const NO_PHOTO = /no[-_]?(image|photo|picture)|sin[-_]?(imagen|foto)|placeholder|\/[a-z]{2}-default-\w+\.(jpe?g|png|webp)/i;
 function dropTemporary(doc) {
   doc.body.querySelectorAll('[class*="latest-posts"],[class*="recent-posts"],[class*="widget-posts"],[class*="wp-block-query"],#blog,#news,#noticias,#articulos,.blog-section,.news-section').forEach(e => { if (!e.querySelector("h1")) e.remove(); });
   const posts = doc.body.querySelectorAll("article.type-post,article.post");
@@ -349,7 +368,7 @@ function extract(html, pageUrl) {
   const { social, whatsapp } = contacts(doc, base);
   doc.body.querySelectorAll(JUNK).forEach(e => e.remove());
   doc.body.querySelectorAll("script,style,noscript,template").forEach(e => { if (e.tagName !== "STYLE") e.remove(); });
-  dropTemporary(doc);
+  dropTemporary(doc); dropWarnings(doc); pairCards(doc);
   const mobile = mobileNumber(doc, lang);
   const bg = backgrounds(doc);
 
@@ -364,6 +383,7 @@ function extract(html, pageUrl) {
     text = ""; links = [];
   }
   function image(src, alt) {
+    if (NO_PHOTO.test(src || "") || /imagen no disponible|no image available/i.test(alt || "")) return;
     const u = safeUrl(src, base);
     if (u && !seenImg.has(u)) { seenImg.add(u); blocks.push({ type: "img", src: u, alt: alt || "" }); }
   }
@@ -716,12 +736,13 @@ function essentials(c, design, max = 3) {
   const items = list.flatMap((u, i) => u.flatMap(x => x.g.cards ? x.g.cards.map(k => ({ ...k, unit: i, under: u[0].g.title || "" })) : [{ ...x.g, unit: i, under: "" }]))
     .map((x, order) => {
       const text = x.blocks.filter(b => (b.type === "p" || b.type === "li") && words(b.text) > 3).map(b => b.text).join(" ");
-      const pic = x.blocks.find(b => b.type === "img" && photo(b) && b.src !== hero?.src);
+      const pic = x.blocks.find(b => b.type === "img" && photo(b) && (b.src !== hero?.src || x.blocks.some(p => (p.text || "").includes("€"))));
       const name = x.under + " " + x.title;
       const score = (pic ? 2 : 0) + (text ? 2 : 0) + (OFFER.test(name) ? 3 : 0) - (MINOR.test(name) ? 6 : 0) - (REVIEWS.test(name) ? 6 : 0) + (design?.keep?.includes(x.unit) ? 8 : 0);
       const found = (x.links || []).concat(x.blocks.flatMap(b => b.type === "link" || b.type === "img" ? [b] : b.links || []))
         .map(l => l.href).find(h => /^https?:/i.test(h || "") && !WHATSAPP.test(h) && !network(h) && !/\.(jpe?g|png|gif|webp|svg)(\?|$)/i.test(h));
-      return { title: x.title, text, pic, score, order, link: found || origin(c) };
+      const price = x.blocks.map(b => (b.text || "").trim()).find(t => /^(€\s?)?\d[\d.,]*\s?€?$/.test(t) && t.includes("€"));
+      return { title: x.title, price, text, pic, score, order, link: found || origin(c) };
     });
   const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score).slice(0, max).sort((a, b) => a.order - b.order);
   const stats = [...new Set(c.blocks.map(b => b.text || "").filter(t => words(t) <= 8 && RESULT.test(t) && !/[€$£]/.test(t) && !/(\d[\s.-]?){7}/.test(t)))].slice(0, 3);
@@ -745,7 +766,8 @@ function essentials(c, design, max = 3) {
     : contact[0] ? { href: contact[0].href, label: es ? (buy ? "Comprar" : "Reservar") : (buy ? "Buy" : "Book") } : s.cta;
   // a clear button ("Reservar", "Comprar") is never reworded by the AI
   if (action && design?.action && !/reserv|compr|pedir|\bbook|\bbuy|\border|\bcita\b|presupuesto|contact|llam|whatsapp/i.test(action.label)) action = { href: action.href, label: design.action };
-  return { s, hero, offers, stats, said, contact, legal, action };
+  // a product's own photo is not repeated as the page banner
+  return { s, hero: offers.some(o => o.pic && o.pic.src === hero?.src) ? null : hero, offers, stats, said, contact, legal, action };
 }
 const svgUrl = body => `url("data:image/svg+xml,${encodeURIComponent(body)}")`;
 const GRAIN = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/></filter><rect width="160" height="160" filter="url(#n)" opacity=".5"/></svg>');
@@ -989,7 +1011,7 @@ ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;a
 ${look.ticker ? `<div class="ticker" aria-hidden="true"><div>${[1, 2].map(() => `<span>${esc((e.offers.length ? e.offers.map(o => short(o.title, 40)) : [short(c.site, 40)]).join(" \u2726 "))} \u2726</span>`).join("")}</div></div>` : ""}
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
-  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${list ? `<ul>${list.map(([name, v]) => `<li>${e.action ? goes(pay(name), `<span>${esc(name)}</span><b>${esc(v)}</b>`, "row") : `<span>${esc(name)}</span><b>${esc(v)}</b>`}</li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action && (list || PRICE.test(o.title + " " + o.text)) ? goes(pay(o.title), e.action.label, "more") : o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
+  return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${o.price ? `<p><b>${esc(o.price)}</b></p>` : ""}${list ? `<ul>${list.map(([name, v]) => `<li>${e.action ? goes(pay(name), `<span>${esc(name)}</span><b>${esc(v)}</b>`, "row") : `<span>${esc(name)}</span><b>${esc(v)}</b>`}</li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action && (list || PRICE.test(o.title + " " + o.text)) ? goes(pay(o.title), e.action.label, "more") : o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
 }).join("")}</div>` : ""}
 ${extra.length ? `<div class="pics">${extra.map(b => `<a href="${esc(b.src)}" target="_blank" rel="noopener"><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"></a>`).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
@@ -1744,7 +1766,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 34.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 34.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 35.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 35.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
