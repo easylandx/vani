@@ -150,8 +150,6 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <details id="listBox"><summary>Paste a list of websites</summary>
   <textarea id="list" rows="5" placeholder="Paste any text with web addresses in it" aria-label="List of websites"></textarea>
   <button type="button" id="addList">Add websites</button>
-  <p id="listMsg" role="status" hidden></p>
-  <ol id="batch" hidden></ol>
 </details>
 <details><summary>Paste HTML instead (for sites that block readers)</summary>
   <textarea id="raw" rows="5" placeholder="On the site: View source, select all, copy, paste here" aria-label="Page HTML"></textarea>
@@ -216,9 +214,6 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <button type="button" id="pro">⭐</button>
 <dialog id="upg" style="max-width:min(420px,calc(100vw - 32px));border:0;border-radius:20px;padding:24px"></dialog>
 <style>#pro{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #063b40;font-size:1.2rem}body.pro #pro{background:#c6ff3d}
-#listMsg{margin-bottom:0}#batch{margin-bottom:0;padding:6px;list-style:none;max-height:240px;overflow:auto;background:#fff;border:1px solid #b9d96a;border-radius:14px}
-#batch button{display:block;width:100%;border:0;border-radius:8px;padding:10px;text-align:left;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#batch button:hover,#batch button[aria-current=true]{background:#eaf9bd}
 #top .tools #pro{position:static;flex:none;display:grid;place-items:center}
 @media(max-width:340px){#top{gap:4px}#top .tools{gap:4px}#top .tools button,#top .tools #share,#top .tools #pro{width:30px;height:30px;font-size:1rem}#top h1{font-size:1.4rem}}
 body:not(.pro) :is(#dl,#send,#sendPub,#pub,#site,#again,#ready)::after{content:" ⭐"}
@@ -1781,7 +1776,6 @@ function keepLook() { /* the design last shown for this site */
 }
 const shortUrl = u => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
 function syncHist() {
-  showBatch();
   const i = past.findIndex(p => p.url === viewing);
   $("prev").disabled = i < 0 ? !past.length : i === 0;
   $("next").disabled = i < 0 || i === past.length - 1;
@@ -1837,36 +1831,23 @@ function keepSites(sites) {
   savePast(); syncHist();
   return { added, out: fresh.length - added.length };
 }
-const listSummary = r => `${r.added.length} websites added. Tap one below to see it.` + (r.out ? ` ${r.out} left out: the history holds ${HMAX}.` : "");
+const listSummary = r => `${r.added.length} websites added. Press → for the next one.` + (r.out ? ` ${r.out} left out: the history holds ${HMAX}.` : "");
 // pasted or typed addresses are saved without pressing the button
 let justKept = ""; // what was saved since the button was last used
-// the pasted websites are listed right under the box; the history above stays closed
-let batch = [];
-function showBatch() {
-  const items = batch.map(knownSite).filter(Boolean);
-  $("batch").hidden = !items.length;
-  $("batch").innerHTML = items.map(p => `<li><button type="button" data-k="${esc(shortUrl(p.url).toLowerCase())}" aria-current="${p.url === viewing}" title="${esc(p.url)}">${esc(shortUrl(p.url))}</button></li>`).join("");
-}
-const listSay = msg => { $("listMsg").hidden = !msg; $("listMsg").textContent = L(msg); };
 function autoKeep() {
-  const sites = findSites($("list").value), r = keepSites(sites);
-  if (sites.length) { batch = sites.map(([k]) => k); showBatch(); }
-  if (r.added.length || r.out) { justKept = listSummary(r); listSay(justKept); }
+  const r = keepSites(findSites($("list").value));
+  if (r.added.length || r.out) { justKept = listSummary(r); say(justKept); }
 }
-$("batch").onclick = e => {
-  const b = e.target.closest("button"), p = b && knownSite(b.dataset.k);
-  if (p) openPast(past.indexOf(p));
-};
 $("list").onpaste = () => setTimeout(autoKeep);
 $("list").onchange = autoKeep;
 $("addList").onclick = () => {
   const sites = findSites($("list").value);
-  if (!sites.length) return listSay("No web addresses found in that text.");
+  if (!sites.length) return say("No web addresses found in that text.", true);
   const r = keepSites(sites), first = knownSite(sites[0][0]);
-  batch = sites.map(([k]) => k); $("list").value = ""; openList(false);
+  $("list").value = ""; $("listBox").open = false; openList(false);
   if (first) openPast(past.indexOf(first));
-  listSay(r.added.length || r.out ? listSummary(r) : justKept); justKept = ""; /* often saved already, on paste */
-  showBatch();
+  listNote = r.added.length || r.out ? listSummary(r) : justKept; justKept = ""; /* often saved already, on paste */
+  if (listNote) say(listNote);
 };
 function removePast(n) {
   const [gone] = past.splice(n, 1); if (!gone) return;
@@ -2004,7 +1985,7 @@ const ES_MSG = [
   [/Use 3-40 lowercase letters, numbers or hyphens for the page name\./, "Usa de 3 a 40 minúsculas, números o guiones en el nombre."], [/The site is too large\. Remove some files\./, "El sitio es demasiado grande. Quita algunos archivos."],
   [/Too many (tries|publishes)\. Wait 10 minutes\./, "Demasiados intentos. Espera 10 minutos."], [/The server had a problem\. Try again\./, "El servidor tuvo un problema. Inténtalo de nuevo."], [/Bad request\./, "Petición no válida."],
   [/The Vani Worker could not read that page\./, "El Worker de Vani no pudo leer esa página."], [/The backup reader is busy\. Wait a minute and try again\./, "El lector de respaldo está ocupado. Espera un minuto y vuelve a intentarlo."],
-  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/No web addresses found in that text\./, "No se encontraron direcciones web en ese texto."], [/(\d+) websites added\. Tap one below to see it\./, "$1 webs añadidas. Toca una de abajo para verla."], [/(\d+) left out: the history holds (\d+)\./, "$1 se quedaron fuera: el historial guarda $2."],
+  [/The page could not be opened \((\d+)\)\./, "No se pudo abrir la página ($1)."], [/No web addresses found in that text\./, "No se encontraron direcciones web en ese texto."], [/(\d+) websites added\. Press → for the next one\./, "$1 webs añadidas. Pulsa → para la siguiente."], [/(\d+) left out: the history holds (\d+)\./, "$1 se quedaron fuera: el historial guarda $2."],
   [/Looking for the international version…/, "Buscando la versión internacional…"], [/Trying the backup reader…/, "Probando el lector de respaldo…"],
   [/That address is not allowed\./, "Esa dirección no está permitida."], [/The site answered (\d+)/, "El sitio respondió $1"], [/That link is not a web page\./, "Ese enlace no es una página web."], [/That file is too big\./, "Ese archivo es demasiado grande."], [/Could not reach that site\./, "No se pudo acceder a ese sitio."],
   [/No readable content found\. Try pasting the HTML instead\./, "No se encontró contenido legible. Prueba a pegar el HTML."], [/Ready\./, "Listo."],
