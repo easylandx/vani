@@ -87,6 +87,11 @@ html[lang=es] main:has(#out[hidden])::after{content:"Tu nuevo diseño aparece aq
 #arrows button{flex:1;padding:0;height:36px;font-size:1.15rem;line-height:1}#arrows button:disabled{cursor:default;opacity:.4}
 label.opt{min-height:48px;max-width:calc(100% - 140px)}
 @media(max-width:435px){#arrows{top:50%;translate:0 -50%;left:calc(100% + 10px);right:auto;width:110px}label.opt{max-width:none;min-height:0}}
+#sendBox{width:min(520px,calc(100% - 24px));max-height:calc(100% - 32px);padding:0;border:0;border-radius:18px;background:#fff;color:#063b40;overflow:auto;box-shadow:0 12px 40px #063b4059}
+#sendBox::backdrop{background:#063b408c}#sendBox .in{padding:18px 20px 22px}#sendBox h2{margin:0 40px 8px 0;font-size:1.3rem}
+#sendBox label{display:block;margin:10px 0 0;font-size:.9rem;color:#3f6b70}#sendBox .row input{flex:1;width:auto}#sendPub{margin-top:10px}
+#sendX{position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0}
+#sendBox a.go{display:inline-block;margin-top:12px;padding:11px 18px;border-radius:99px;font-weight:700;text-decoration:none;background:linear-gradient(90deg,#c6ff3d,#3df5ff);color:#063b40}#sendBox a.wapp{background:#25d366}
 </style>
 </head>
 <body>
@@ -111,7 +116,8 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <h3>Keep it or put it online</h3>
 <ul><li><b>Download</b> saves your redesigned site.</li>
 <li><b>Publish online</b> puts it on Surge.sh for free. You need a Surge token; you can get one right there. Click the link Surge emails you, or the site expires after 90 minutes.</li>
-<li>Publishing to a name you already use replaces that site.</li></ul>
+<li>Publishing to a name you already use replaces that site.</li>
+<li><b>Send to owner</b> publishes a preview marked as a proposal, then opens WhatsApp or your email with the message ready.</li></ul>
 <h3>Privacy and permission</h3>
 <ul><li>Only redesign sites you own or have permission to use.</li>
 <li>The page text goes to Cloudflare Workers AI only when you use AI design or improve the copy.</li>
@@ -142,14 +148,14 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
     <label class="row">Design <select id="styles"></select></label>
     <div class="row">
       <button type="button" id="again">Try another design</button><button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
-      <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button>
+      <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button><button type="button" class="main" id="send">Send to owner</button>
     </div>
   </div>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
   <div class="row" style="margin-bottom:12px"><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select></div>
   <details id="pubBox"><summary>Publish online (free, on Surge.sh)</summary>
     <div class="row"><input id="slug" type="text" placeholder="page-name" aria-label="Page name"><span>.surge.sh</span></div>
-    <input id="stoken" type="password" autocomplete="off" placeholder="Surge token (filled in if Dropz saved one on this device)" aria-label="Surge token">
+    <input id="stoken" type="password" autocomplete="off" placeholder="Surge token" aria-label="Surge token">
     <details><summary>No token? Get a free one</summary>
       <input id="semail" type="email" placeholder="Your email" aria-label="Email">
       <input id="spass" type="password" placeholder="A new password just for Surge" aria-label="New Surge password">
@@ -163,8 +169,23 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 21.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 22.</p>
 </main>
+<dialog id="sendBox" aria-labelledby="sendT"><div class="in">
+<button type="button" id="sendX" aria-label="Close">✕</button>
+<h2 id="sendT">Send to owner</h2>
+<p>First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.</p>
+<div class="row"><input id="sslug" type="text" aria-label="Preview name"><span>.surge.sh</span></div>
+<button type="button" class="main" id="sendPub">Publish preview</button>
+<p id="sendStatus" role="status"></p>
+<div id="sendStep" hidden>
+<label>Owner’s WhatsApp (with country code)<input id="sphone" type="tel"></label>
+<label>Owner’s email<input id="smail" type="email"></label>
+<label>Copy to<input id="scc" type="email"></label>
+<label>Message<textarea id="smsg" rows="6"></textarea></label>
+<div class="row"><a class="go wapp" id="goWa">Open WhatsApp</a><a class="go" id="goMail">Open email</a></div>
+</div>
+</div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <script>
@@ -1098,9 +1119,10 @@ function getImage(url) {
   })().catch(() => null).then(x => { if (!x) imageCache.delete(url); return x; }));
   return imageCache.get(url);
 }
-async function buildSite() {
+async function buildSite(proposal) {
   const list = pages.length ? pages : [{ content, file: "index.html", keys: [] }];
   const docs = list.map(p => ({ file: p.file, doc: new DOMParser().parseFromString(localise(pageHtml(p), p, list), "text/html") }));
+  if (proposal) docs.forEach(x => markProposal(x.doc, content.lang));
   const urls = [...new Set(docs.flatMap(x => [...x.doc.querySelectorAll("img")].map(i => i.getAttribute("src"))).filter(u => /^https?:/i.test(u)))];
   const files = [], local = new Map(); let total = 0, done = 0;
   const queue = urls.slice(0, MAX_IMAGES);
@@ -1159,15 +1181,12 @@ const saved = (k, v) => { try { if (v === undefined) return localStorage.getItem
 async function dropz(path, options) {
   try { return await fetch(DROPZ + path, options); } catch { throw new Error("Could not reach the publishing server."); }
 }
-const publish = () => working(async () => {
-  const slug = slugify($("slug").value), token = $("stoken").value.trim();
-  $("slug").value = slug; $("live").textContent = "";
-  if (!$("rights").checked) throw new Error("Tick the box to confirm you may publish this content.");
+async function toSurge(slug, token, proposal) {
   if (slug.length < 3) throw new Error("Choose a page name of at least 3 characters.");
   if (!token) throw new Error("Add your Surge token, or get a free one below.");
   if (!window.pako) throw new Error("The publishing tool did not load. Check your connection and reload.");
   saved("dz_surge", token);
-  const built = await buildSite();
+  const built = await buildSite(proposal);
   say("Publishing…");
   const fd = new FormData();
   fd.set("slug", slug); fd.set("token", token); fd.set("fileCount", built.files.length); fd.set("projectSize", built.files.reduce((n, f) => n + f[1].length, 0));
@@ -1178,9 +1197,68 @@ const publish = () => working(async () => {
   const err = events.find(e => e.type === "error");
   if (err || !events.some(e => e.type === "info")) throw new Error(err?.error?.message || err?.message || "Surge did not confirm the publish.");
   const url = `https://${slug}.surge.sh`;
+  return { url, built };
+}
+const publish = () => working(async () => {
+  const slug = slugify($("slug").value);
+  $("slug").value = slug; $("live").textContent = "";
+  if (!$("rights").checked) throw new Error("Tick the box to confirm you may publish this content.");
+  const { url, built } = await toSurge(slug, $("stoken").value.trim());
   $("live").innerHTML = `${L("Live:")} <a href="${url}" target="_blank" rel="noopener">${url}</a>`;
   say("Published." + imageNote(built));
 });
+
+/* ---------- send to the owner: a marked preview, then WhatsApp or email ---------- */
+/* a preview shown to the owner must not pass for their real site */
+function markProposal(doc, lang) {
+  doc.querySelectorAll('script[type="application/ld+json"],link[rel=canonical],meta[name=robots]').forEach(e => e.remove());
+  const meta = doc.createElement("meta"); meta.name = "robots"; meta.content = "noindex,nofollow"; doc.head.append(meta);
+  const bar = doc.createElement("p");
+  bar.textContent = /^es/i.test(lang) ? "Propuesta de diseño de EasyLandx. No es la web oficial." : "Design proposal by EasyLandx. This is not the official website.";
+  bar.style.cssText = "margin:0;padding:10px 16px;text-align:center;background:#fff3b0;color:#1d1b22;font:600 14px/1.4 system-ui,sans-serif";
+  doc.body.prepend(bar);
+}
+let sendUrl = "";
+function sendLinks() {
+  const ua = navigator.userAgent, phone = /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let n = $("sphone").value.replace(/\D/g, "").replace(/^00/, "");
+  if (/^es/i.test(content.lang) && /^[67]\d{8}$/.test(n)) n = "34" + n;
+  const msg = $("smsg").value, es = /^es/i.test(content.lang), enc = encodeURIComponent;
+  const wa = $("goWa");
+  wa.href = (phone ? "whatsapp://send?" : "https://web.whatsapp.com/send?") + (n ? "phone=" + n + "&" : "") + "text=" + enc(msg);
+  if (!phone) { wa.target = "_blank"; wa.rel = "noopener"; }
+  const q = ["subject=" + enc(es ? "Una idea de diseño para su web" : "A design idea for your website"), "body=" + enc(msg.replace(/\n/g, "\r\n"))];
+  if ($("scc").value.trim()) q.unshift("cc=" + enc($("scc").value.trim()).replace(/%40/g, "@"));
+  $("goMail").href = "mailto:" + enc($("smail").value.trim()).replace(/%40/g, "@") + "?" + q.join("&");
+}
+$("send").onclick = () => {
+  const d = $("sendBox");
+  sendUrl = ""; $("sendStep").hidden = true; $("sendStatus").textContent = "";
+  $("sslug").value = (slugify(content.site).slice(0, 30) || "my-site") + "-idea";
+  $("sphone").value = content.mobile || /(?:wa\.me\/\+?|phone=\+?)(\d{6,})/.exec(content.whatsapp || "")?.[1] || "";
+  $("smail").value = /href="mailto:([^"?&]+@[^"?&]+)/i.exec(output)?.[1] || "";
+  $("scc").value = saved("vani-cc") || "easylandx@proton.me";
+  d.showModal();
+};
+$("sendPub").onclick = () => working(async () => {
+  const tell = (msg, err) => { $("sendStatus").textContent = L(msg); $("sendStatus").style.color = err ? "#b3261e" : ""; };
+  const slug = slugify($("sslug").value), token = $("stoken").value.trim(), mine = content;
+  $("sslug").value = slug;
+  if (!token) { $("sendBox").close(); $("pubBox").open = true; $("stoken").focus(); throw new Error("Add your Surge token, or get a free one below."); }
+  $("sendPub").disabled = true; tell("Publishing…");
+  try {
+    const { url } = await toSurge(slug, token, true);
+    if (mine !== content) return;
+    sendUrl = url; const name = content.site;
+    $("smsg").value = /^es/i.test(content.lang)
+      ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de diseño para la web de ${name}, sin compromiso:\n${url}\n¿Les gustaría comentarla? Si prefieren que la retire, díganmelo.`
+      : `Hello! I’m writing from EasyLandx. I made a design idea for the ${name} website, with no obligation:\n${url}\nWould you like to talk about it? If you’d rather I took it down, just tell me.`;
+    $("sendStep").hidden = false; sendLinks(); tell("Published.");
+  } catch (e) { tell(e.message, true); }
+  finally { $("sendPub").disabled = false; }
+});
+for (const id of ["sphone", "smail", "scc", "smsg"]) $(id).oninput = () => { if (id === "scc") saved("vani-cc", $("scc").value.trim()); sendLinks(); };
+$("sendX").onclick = () => $("sendBox").close();
 async function getToken() {
   const email = $("semail").value.trim(), password = $("spass").value;
   if (!email || !password) return say("Type your email and a new Surge password first.", true);
@@ -1496,7 +1574,7 @@ function removePast(n) {
 }
 /* keyboard: ← → browse, D tries another design; never while typing or reading the help */
 function shortcut(key) {
-  if ($("help").open) return false;
+  if ($("help").open || $("sendBox").open) return false;
   const b = key === "ArrowLeft" ? $("prev") : key === "ArrowRight" ? $("next") : key.toLowerCase() === "d" && !$("out").hidden ? $("again") : null;
   if (b) b.click();
   return !!b;
@@ -1525,6 +1603,10 @@ const ES = {
   "Paste any web page. Get the same content in a completely new design.": "Pega cualquier página web. Obtén el mismo contenido con un diseño completamente nuevo.",
   "yourwebsite.com": "tuweb.com", "Website address": "Dirección de la web", "Redesign it": "Rediseñar",
   "Improve the copy with AI": "Mejorar textos con IA",
+  "Send to owner": "Enviar al propietario", "Publish preview": "Publicar vista previa", "Preview name": "Nombre de la vista previa",
+  "First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.": "Primero Vani publica una vista previa. Va marcada como propuesta y pide a los buscadores que no la incluyan. Cualquiera con el enlace puede verla.",
+  "Owner’s WhatsApp (with country code)": "WhatsApp del propietario (con prefijo)", "Owner’s email": "Email del propietario", "Copy to": "Copia a", "Message": "Mensaje",
+  "Open WhatsApp": "Abrir WhatsApp", "Open email": "Abrir email",
   "Paste a list of websites": "Pegar una lista de webs", "Paste any text with web addresses in it": "Pega cualquier texto con direcciones web", "List of websites": "Lista de webs", "Add and show the first": "Añadir y ver la primera",
   "Websites you have entered": "Webs que has introducido", "Previous website": "Web anterior", "Next website": "Web siguiente",
   "Paste HTML instead (for sites that block readers)": "Pegar HTML (para sitios que bloquean a los lectores)",
@@ -1534,13 +1616,13 @@ const ES = {
   "Redesign the whole site": "Rediseñar todo el sitio", "Page to preview": "Página a previsualizar",
   "Publish online (free, on Surge.sh)": "Publicar en internet (gratis, en Surge.sh)",
   "page-name": "nombre-de-pagina", "Page name": "Nombre de la página",
-  "Surge token (filled in if Dropz saved one on this device)": "Token de Surge (se rellena si Dropz guardó uno en este dispositivo)", "Surge token": "Token de Surge",
+  "Surge token": "Token de Surge",
   "No token? Get a free one": "¿Sin token? Consigue uno gratis", "Your email": "Tu email", "Email": "Email",
   "A new password just for Surge": "Una contraseña nueva solo para Surge", "New Surge password": "Nueva contraseña de Surge", "Get free token": "Conseguir token gratis",
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 21.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 21.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 22.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 22.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -1612,7 +1694,8 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <h3>Guárdalo o publícalo</h3>
 <ul><li><b>Descargar</b> guarda tu sitio rediseñado.</li>
 <li><b>Publicar en internet</b> lo sube gratis a Surge.sh. Necesitas un token de Surge; puedes conseguirlo ahí mismo. Haz clic en el enlace que Surge te envía por email, o el sitio caduca a los 90 minutos.</li>
-<li>Publicar con un nombre que ya usas reemplaza ese sitio.</li></ul>
+<li>Publicar con un nombre que ya usas reemplaza ese sitio.</li>
+<li><b>Enviar al propietario</b> publica una vista previa marcada como propuesta y abre WhatsApp o tu email con el mensaje preparado.</li></ul>
 <h3>Privacidad y permisos</h3>
 <ul><li>Rediseña solo sitios que sean tuyos o que tengas permiso para usar.</li>
 <li>El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos.</li>
