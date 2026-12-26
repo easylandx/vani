@@ -192,7 +192,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 45.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 46.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -257,7 +257,9 @@ addEventListener("change", e => { if (!isPro() && e.target.id === "copy") { e.ta
 const WORKER = "https://vani.paniaguai.workers.dev";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const clean = s => s.replace(/\s+/g, " ").trim();
+// WordPress codes that the original site failed to turn into content, such as [logo_showcase id="2665"]
+const SHORTCODE = /\[\/?(?:[a-z0-9]+(?:[_-][a-z0-9]+)+|[a-z][a-z0-9]*(?=\s+\w+=))(?:\s[^\[\]]*)?\/?\]/gi;
+const clean = s => s.replace(SHORTCODE, " ").replace(/\s+/g, " ").trim();
 const words = s => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
 
 function safeUrl(raw, base) {
@@ -807,7 +809,8 @@ function essentials(c, design, max = 3) {
       const price = x.blocks.map(b => (b.text || "").trim()).find(t => /^(€\s?)?\d[\d.,]*\s?€?$/.test(t) && t.includes("€"));
       return { title: x.title, price, text, pic, score, order, link: found || origin(c) };
     });
-  const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score).slice(0, max).sort((a, b) => a.order - b.order);
+  const offers = items.filter(x => x.title && x.score > 0 && (x.text || x.pic)).sort((a, b) => b.score - a.score)
+    .filter((x, i, all) => all.findIndex(y => y.title.toLowerCase() === x.title.toLowerCase()) === i).slice(0, max) /* one card per title */.sort((a, b) => a.order - b.order);
   const stats = [...new Set(c.blocks.map(b => b.text || "").filter(t => words(t) <= 8 && RESULT.test(t) && !/[€$£]/.test(t) && !/(\d[\s.-]?){7}/.test(t)))].slice(0, 3);
   const said = c.blocks.find(b => b.type === "quote") || items.filter(x => REVIEWS.test(x.title) || offers.every(o => o.title !== x.title))
     .flatMap((x, n) => REVIEWS.test(x.title) ? [{ text: x.text }] : []).find(b => words(b.text) > 6);
@@ -1854,7 +1857,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 45.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 45.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 46.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 46.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
