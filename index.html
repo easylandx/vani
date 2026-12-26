@@ -211,7 +211,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <input id="pubsT" type="password" autocomplete="off" hidden>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 55.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 56.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1642,11 +1642,14 @@ $("pubsL").onclick = e => {
 };
 $("pubs").ontoggle = () => { if ($("pubs").open) syncPubs(); };
 $("pubsT").onchange = () => { const t = $("pubsT").value.trim(); if (t) { saved("dz_surge", t); $("stoken").value = t; $("pubsT").value = ""; syncPubs(); } };
+let justPublished = null;
 const publish = () => working(async () => {
   const slug = slugify($("slug").value);
   $("slug").value = slug; $("live").textContent = "";
   if (!$("rights").checked) throw new Error("Tick the box to confirm you may publish this content.");
+  const mine = content;
   const { url, built } = await toSurge(slug, $("stoken").value.trim());
+  justPublished = { content: mine, url };
   $("live").innerHTML = `${L("Live:")} <a href="${url}" target="_blank" rel="noopener">${url}</a>`;
   say("Published." + imageNote(built));
 });
@@ -1698,6 +1701,17 @@ $("send").onclick = () => {
   $("smsg").value = /^es/i.test(content.lang)
     ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de diseño para la web de ${name}, sin compromiso:\n${linkMark()}\n¿Les gustaría comentarla?`
     : `Hello! I’m writing from EasyLandx. I made a design idea for the ${name} website, with no obligation:\n${linkMark()}\nWould you like to talk about it?`;
+  // already online: use that address instead of asking to publish again
+  const from = original.url || content.base || "";
+  const done = justPublished?.content === content ? justPublished : from && pubList().find(x => x.from === from);
+  if (done) {
+    sendUrl = done.url; $("sslug").value = new URL(done.url).hostname.replace(/\.surge\.sh$/, "");
+    $("smsg").value = $("smsg").value.replace(linkMark(), done.url);
+    $("sendStep").hidden = false; sendLinks();
+    $("sendStatus").style.color = "";
+    $("sendStatus").textContent = L(done.preview ? "Already published: the link is in the message."
+      : "Already published: the link is in the message. It has no proposal notice; publish a preview under another name if you want one.");
+  }
   d.showModal();
 };
 $("sendPub").onclick = () => working(async () => {
@@ -2266,7 +2280,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 55.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 55.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 56.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 56.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -2299,7 +2313,7 @@ const ES_MSG = [
   [/No other pages are linked from this one\./, "Esta página no enlaza a otras."], [/Reading page (\d+)…/, "Leyendo la página $1…"], [/Reading that page…/, "Leyendo esa página…"], [/Reading the page…/, "Leyendo la página…"],
   [/(\d+) pages redesigned\./, "$1 páginas rediseñadas."], [/Stopped at (\d+) pages; more are linked\./, "Se paró en $1 páginas; hay más enlazadas."], [/Could not read (\d+)\./, "No se pudieron leer $1."],
   [/Page added\./, "Página añadida."], [/Could not read that page\./, "No se pudo leer esa página."],
-  [/Making the app files…/, "Creando los archivos de la app…"], [/Upload all the files together\. For the share image to show, publish from Vani, or put the full web address before og\.png\./, "Sube todos los archivos juntos. Para que se vea la imagen al compartir, publica desde Vani o pon la dirección web completa delante de og.png."], [/Saving images… (\d+)/, "Guardando imágenes… $1"], [/(\d+) of (\d+) images could not be saved and still load from the old site\./, "$1 de $2 imágenes no se pudieron guardar y siguen cargando desde el sitio antiguo."], [/All (\d+) images are included\./, "Las $1 imágenes están incluidas."],
+  [/Already published: the link is in the message\./, "Ya está publicada: el enlace está en el mensaje."], [/It has no proposal notice; publish a preview under another name if you want one\./, "No lleva el aviso de propuesta; si lo quieres, publica una vista previa con otro nombre."], [/Making the app files…/, "Creando los archivos de la app…"], [/Upload all the files together\. For the share image to show, publish from Vani, or put the full web address before og\.png\./, "Sube todos los archivos juntos. Para que se vea la imagen al compartir, publica desde Vani o pon la dirección web completa delante de og.png."], [/Saving images… (\d+)/, "Guardando imágenes… $1"], [/(\d+) of (\d+) images could not be saved and still load from the old site\./, "$1 de $2 imágenes no se pudieron guardar y siguen cargando desde el sitio antiguo."], [/All (\d+) images are included\./, "Las $1 imágenes están incluidas."],
   [/Downloaded\./, "Descargado."], [/The ZIP tool did not load\./, "No se cargó la herramienta ZIP."], [/The publishing tool did not load\./, "No se cargó la herramienta de publicación."], [/Check your connection and reload\./, "Revisa tu conexión y recarga."],
   [/Could not reach the publishing server\./, "No se pudo conectar con el servidor de publicación."], [/Tick the box to confirm you may publish this content\./, "Marca la casilla para confirmar que puedes publicar este contenido."],
   [/Choose a page name of at least 3 characters\./, "Elige un nombre de al menos 3 caracteres."], [/Add your Surge token, or get a free one below\./, "Añade tu token de Surge o consigue uno gratis abajo."],
