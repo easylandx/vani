@@ -203,6 +203,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <label>Owner’s WhatsApp (with country code)<input id="sphone" type="tel"></label>
 <label>Owner’s email<input id="smail" type="email"></label>
 <label>Copy to<input id="scc" type="email"></label>
+<label>Your WhatsApp (for the button on the preview)<input id="smine" type="tel"></label>
 <label>Message<textarea id="smsg" rows="6"></textarea></label>
 <button type="button" class="main" id="sendPub">Publish preview</button>
 <p id="sendStatus" role="status"></p>
@@ -213,6 +214,8 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <button type="button" id="pro">⭐</button>
 <dialog id="upg" style="max-width:min(420px,calc(100vw - 32px));border:0;border-radius:20px;padding:24px"></dialog>
 <style>#pro{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #063b40;font-size:1.2rem}body.pro #pro{background:#c6ff3d}
+#top .tools #pro{position:static;flex:none;display:grid;place-items:center}
+@media(max-width:340px){#top{gap:4px}#top .tools{gap:4px}#top .tools button,#top .tools #share,#top .tools #pro{width:30px;height:30px;font-size:1rem}#top h1{font-size:1.4rem}}
 body:not(.pro) :is(#dl,#send,#sendPub,#pub,#site,#again,#ready)::after{content:" ⭐"}
 #upg::backdrop{background:#0008}#upg .buy{display:block;text-align:center;background:#c6ff3d;color:#063b40;border-radius:99px;padding:12px;font-weight:700;text-decoration:none}#upg input{width:100%;box-sizing:border-box;margin:8px 0}</style>
 <script>
@@ -238,6 +241,7 @@ function unlock(code) {
   document.body.classList.add("pro"); return true;
 }
 document.body.classList.toggle("pro", isPro());
+document.querySelector("#top .tools").append(document.getElementById("pro"));
 document.getElementById("pro").onclick = openUpg;
 document.getElementById("pro").setAttribute("aria-label", "Vani Pro");
 proBox.onclick = e => {
@@ -1269,7 +1273,7 @@ function getImage(url) {
 async function buildSite(proposal) {
   const list = pages.length ? pages : [{ content, file: "index.html", keys: [] }];
   const docs = list.map(p => ({ file: p.file, doc: new DOMParser().parseFromString(localise(pageHtml(p), p, list), "text/html") }));
-  if (proposal) docs.forEach(x => markProposal(x.doc, content.lang));
+  if (proposal) docs.forEach(x => markProposal(x.doc, content.lang, content.site));
   const urls = [...new Set(docs.flatMap(x => [...x.doc.querySelectorAll("img")].map(i => i.getAttribute("src"))).filter(u => /^https?:/i.test(u)))];
   const files = [], local = new Map(); let total = 0, done = 0;
   const queue = urls.slice(0, MAX_IMAGES);
@@ -1358,12 +1362,23 @@ const publish = () => working(async () => {
 
 /* ---------- send to the owner: a marked preview, then WhatsApp or email ---------- */
 /* a preview shown to the owner must not pass for their real site */
-function markProposal(doc, lang) {
+// +34 is added to a Spanish mobile typed without it
+const waNumber = v => { const n = String(v).replace(/\D/g, "").replace(/^00/, ""); return /^[67]\d{8}$/.test(n) ? "34" + n : n; };
+function markProposal(doc, lang, name) {
   doc.querySelectorAll('script[type="application/ld+json"],link[rel=canonical],meta[name=robots]').forEach(e => e.remove());
   const meta = doc.createElement("meta"); meta.name = "robots"; meta.content = "noindex,nofollow"; doc.head.append(meta);
   const bar = doc.createElement("p");
   bar.textContent = /^es/i.test(lang) ? "Propuesta de diseño de EasyLandx. No es la web oficial." : "Design proposal by EasyLandx. This is not the official website.";
   bar.style.cssText = "margin:0;padding:10px 16px;text-align:center;background:#fff3b0;color:#1d1b22;font:600 14px/1.4 system-ui,sans-serif";
+  const es = /^es/i.test(lang), a = doc.createElement("a"), mine = waNumber(saved("vani-mywa"));
+  const msg = es ? `Hola, soy de ${name}. Quiero esta web.` : `Hi, I’m from ${name}. I want this website.`;
+  // without a WhatsApp number the button writes an email instead
+  a.href = mine ? "https://wa.me/" + mine + "?text=" + encodeURIComponent(msg)
+    : "mailto:" + (saved("vani-cc") || "easylandx@proton.me") + "?subject=" + encodeURIComponent(es ? `Quiero esta web: ${name}` : `I want this website: ${name}`) + "&body=" + encodeURIComponent(msg);
+  a.textContent = es ? "Quiero esta web" : "I want this website";
+  if (mine) { a.target = "_blank"; a.rel = "noopener"; }
+  a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 16px;border-radius:99px;background:#1d1b22;color:#fff;text-decoration:none";
+  bar.append(" ", a);
   doc.body.prepend(bar);
 }
 let sendUrl = "";
@@ -1387,6 +1402,7 @@ $("send").onclick = () => {
   $("sphone").value = content.mobile || /(?:wa\.me\/\+?|phone=\+?)(\d{6,})/.exec(content.whatsapp || "")?.[1] || "";
   $("smail").value = /href="mailto:([^"?&]+@[^"?&]+)/i.exec(output)?.[1] || "";
   $("scc").value = saved("vani-cc") || "easylandx@proton.me";
+  $("smine").value = saved("vani-mywa");
   const name = content.site;
   $("smsg").value = /^es/i.test(content.lang)
     ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de diseño para la web de ${name}, sin compromiso:\n${linkMark()}\n¿Les gustaría comentarla?`
@@ -1408,6 +1424,7 @@ $("sendPub").onclick = () => working(async () => {
   } catch (e) { tell(e.message, true); say(e.message, true); }
   finally { $("sendPub").disabled = false; }
 });
+$("smine").oninput = () => saved("vani-mywa", $("smine").value.trim());
 for (const id of ["sphone", "smail", "scc", "smsg"]) $(id).oninput = () => { if (id === "scc") saved("vani-cc", $("scc").value.trim()); sendLinks(); };
 $("sendX").onclick = () => $("sendBox").close();
 async function getToken() {
@@ -1907,6 +1924,7 @@ const ES = {
   "Before / After": "Antes / Después", "Before": "Antes", "After": "Después", "Open original ↗": "Abrir original ↗",
   "Send to owner": "Enviar al propietario", "Publish preview": "Publicar vista previa", "Preview name": "Nombre de la vista previa",
   "Headline": "Titular",
+  "Your WhatsApp (for the button on the preview)": "Tu WhatsApp (para el botón de la vista previa)",
   "First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.": "Primero Vani publica una vista previa. Va marcada como propuesta y pide a los buscadores que no la incluyan. Cualquiera con el enlace puede verla.",
   "Owner’s WhatsApp (with country code)": "WhatsApp del propietario (con prefijo)", "Owner’s email": "Email del propietario", "Copy to": "Copia a", "Message": "Mensaje",
   "Open WhatsApp": "Abrir WhatsApp", "Open email": "Abrir email",
