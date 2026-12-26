@@ -1,10 +1,10 @@
 {
- "id": "./",
+ "id": "/vani/",
  "name": "Vani",
  "short_name": "Vani",
  "description": "Paste a URL, get a new website",
- "start_url": "./",
- "scope": "./",
+ "start_url": "/vani/",
+ "scope": "/vani/",
  "display": "standalone",
  "background_color": "#f3ffd9",
  "theme_color": "#c6ff3d",
