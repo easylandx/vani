@@ -201,7 +201,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 51.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 52.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -889,7 +889,7 @@ async function measure(c) {
   await Promise.all(list.map(src => new Promise(done => {
     const i = new Image(), timer = setTimeout(done, 6000);
     i.onload = () => { SIZES.set(src, [i.naturalWidth, i.naturalHeight]); clearTimeout(timer); done(); };
-    i.onerror = () => { clearTimeout(timer); done(); };
+    i.onerror = () => { SIZES.set(src, [0, 0]); clearTimeout(timer); done(); }; // broken: left out of the new page
     i.referrerPolicy = "no-referrer"; i.src = src;
   })));
 }
@@ -1248,7 +1248,8 @@ ${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noo
 </body></html>`;
 }
 
-const render = (c, key, design) => focus(c, key, design);
+// some sites refuse pictures asked for from another address, so none is sent; a picture that still fails leaves no hole
+const render = (c, key, design) => focus(c, key, design).replace(/<img /g, `<img referrerpolicy="no-referrer" onerror="(this.closest('.pics a')||this).remove()" `);
 
 /* ---------- AI requests ---------- */
 const workerUrl = () => $("worker").value.trim().replace(/\/+$/, "") || WORKER;
@@ -2110,7 +2111,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 51.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 51.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 52.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 52.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
