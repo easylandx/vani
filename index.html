@@ -201,7 +201,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 49.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 50.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -943,6 +943,10 @@ function essentials(c, design, max = 3) {
   else if (goal === "book" && talk) action = to(talk, "Book", "Reservar");
   else if (goal === "buy" && talk) action = to(talk, "Order", "Pedir");
   else if (goal === "enquire" && talk) action = to(talk, "Ask us", "Consultar");
+  // the niche words the button, only when it leads somewhere real and not to a different kind of action
+  const niche = nicheOf(c);
+  if (niche && action && action !== s.cta && goal !== "call" && goal !== "visit" && !(niche.sells ? booking : buying))
+    action = { href: action.href, label: (es ? niche.es : niche.en) + (action.href === c.whatsapp ? (es ? " por WhatsApp" : " on WhatsApp") : "") };
   // a clear button ("Reservar", "Comprar") is never reworded by the AI
   if (action && design?.action && !/reserv|compr|pedir|\bbook|\bbuy|\border|\bcita\b|presupuesto|contact|llam|whatsapp|\bcall|llegar|directions|consultar|ask us/i.test(action.label)) action = { href: action.href, label: design.action };
   // a product's own photo is not repeated as the page banner
@@ -1184,6 +1188,7 @@ function focus(c, key, design) {
   const goes = (href, html, cls = "") => `<a ${cls ? `class="${cls}" ` : ""}href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
   const used = new Set([hero?.src, ...e.offers.map(o => o.pic?.src)]);
   const extra = c.blocks.filter(b => b.type === "img" && photo(b) && !used.has(b.src)).slice(0, 12);
+  const infoUp = ai && design.goal === "visit" || !!nicheOf(c)?.infoFirst;
   return `<!doctype html>
 <html lang="${esc(c.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.title)}</title><meta name="description" content="${esc(c.desc)}">${facts4bots(c)}
@@ -1221,14 +1226,14 @@ ${INFO_CSS}
 <main>
 <section class="hero">${one ? "<div>" : ""}<h1${fitWords(title)}>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${ask || go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${look.ticker ? `<div class="ticker" aria-hidden="true"><div>${[1, 2].map(() => `<span>${esc((e.offers.length ? e.offers.map(o => short(o.title, 40)) : [short(c.site, 40)]).join(" \u2726 "))} \u2726</span>`).join("")}</div></div>` : ""}
-${ai && design.goal === "visit" ? infoSection(c) : ""}
+${infoUp ? infoSection(c) : ""}
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
   return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${o.price ? `<p><b>${esc(o.price)}</b></p>` : ""}${list ? `<ul>${list.map(([name, v]) => `<li>${e.action ? goes(pay(name), `<span>${esc(name)}</span><b>${esc(v)}</b>`, "row") : `<span>${esc(name)}</span><b>${esc(v)}</b>`}</li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action && (list || PRICE.test(o.title + " " + o.text)) ? goes(pay(o.title), e.action.label, "more") : o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
 }).join("")}</div>` : ""}
 ${extra.length ? `<div class="pics">${extra.map(b => `<a${SIZES.get(b.src)?.[0] >= SIZES.get(b.src)?.[1] * 1.7 ? ' class="wide"' : ""} href="${esc(b.src)}" target="_blank" rel="noopener"><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"></a>`).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
-${ai && design.goal === "visit" ? "" : infoSection(c)}
+${infoUp ? "" : infoSection(c)}
 ${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
@@ -1697,6 +1702,8 @@ async function rewrite(id) {
 }
 // the first draft takes its style from the kind of business, without waiting for the AI
 const TRADES = [ // earlier rows win a tie
+  ["dark", /tarot|vidente|videncia|astrolog|carta astral|horoscop/g],
+  ["editorial", /nutricion|nutrition|dietista|dietitian/g],
   ["collage", /guarder[ií]a|guarderia|escuela infantil|educacion infantil|nursery|preschool|ludoteca/g],
   ["zine", /pasteler|panader|reposter|bakery|pastry|cafeter|\bcafe\b|coffee|restaur|\bbar\b|taberna|meson|gastro|catering|comida|\bfood\b|florist|libreria|bookshop|artesan|craft/g],
   ["bio", /\bspa\b|wellness|bienestar|yoga|pilates|masaje|massage|belleza|beauty|estetica|peluquer|\bsalon\b|hotel|interior|organic|ecologic/g],
@@ -1710,6 +1717,14 @@ const TRADES = [ // earlier rows win a tie
   ["collage", /musica|music|\bband\b|banda|streetwear/g],
   ["kinetic", /festival|agencia|agency|paintball|laser tag|humor amarillo|multiaventura|despedida|\bfiesta|discoteca|fashion|\bmoda\b/g]
 ];
+// what each niche puts on its button, and whether hours and address come before the rest
+const NICHES = [
+  { re: /pasteler|panader|reposter|bakery|pastry|obrador/, en: "Order", es: "Pedir", infoFirst: true, sells: true },
+  { re: /\byoga\b|pilates/, en: "Book a class", es: "Reservar clase", infoFirst: true },
+  { re: /tarot|vidente|videncia|carta astral/, en: "Book a reading", es: "Reservar lectura" },
+  { re: /nutricion|nutrition|dietista|dietitian/, en: "Book a first visit", es: "Pedir primera visita" }
+];
+const nicheOf = c => { const t = plain([c.title, c.site, c.desc].join(" ")); return NICHES.find(n => n.re.test(t)); };
 function suitedLook(c) {
   const main = plain([c.title, c.title, c.site, c.desc].join(" ")), rest = plain(c.nav.map(l => l.label).concat(c.blocks.filter(b => b.type === "h").map(b => b.text)).join(" "));
   let best = "bento", top = 0;
@@ -2089,7 +2104,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 49.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 47.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 50.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 50.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
