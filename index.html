@@ -175,6 +175,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
     </div>
   </div>
   <label class="row" style="margin-bottom:12px">Headline <input id="headline" type="text" maxlength="90" style="flex:1;min-width:0"></label>
+  <p id="why" hidden style="margin:0 0 12px;font-size:.9rem"></p>
   <details id="bizBox" style="margin-bottom:12px"><summary>Business details (address, hours, map)</summary>
     <input id="addr" type="text" placeholder="Paste the address from Google Maps" aria-label="Address">
     <textarea id="hours" rows="4" placeholder="Opening hours, one line for each" aria-label="Opening hours"></textarea>
@@ -816,7 +817,7 @@ function checkDesign(d, count) {
     if (v === "band" && ++bands > 2) v = "card";
     layouts[l?.i] = v;
   }
-  return { business: short(String(d.business || ""), 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
+  return { goal: ["call", "book", "buy", "visit", "enquire"].includes(d.goal) ? d.goal : "", reason: short(String(d.reason || ""), 180), business: short(String(d.business || ""), 60), base: oneOf(d.base, ["bento", "editorial", "neon"]), colors: palette(d.bg, d.accent),
     style: LOOKS.includes(d.style) ? d.style : "", keep: (Array.isArray(d.keep) ? d.keep : []).filter(i => Number.isInteger(i) && i >= 0 && i < count).slice(0, 3),
     headline: shortHead(String(d.headline || "")), action: [clean(String(d.action || ""))].find(t => t.length <= 28) || "",
     head: oneOf(d.headingFont, Object.keys(FONTS)), text: oneOf(d.bodyFont, Object.keys(FONTS)), hero: oneOf(d.hero, ["split", "center", "statement"]), order, layouts };
@@ -932,8 +933,18 @@ function essentials(c, design, max = 3) {
   let action = direct ? { href: direct.href, label: verb }
     : c.whatsapp ? { href: c.whatsapp, label: verb + (es ? " por WhatsApp" : " on WhatsApp") }
     : contact[0] ? { href: contact[0].href, label: es ? (buy ? "Comprar" : "Reservar") : (buy ? "Buy" : "Book") } : s.cta;
+  // what the visitor most wants to do decides the button, when the page offers a way to do it
+  const goal = design?.goal, phone = c.info?.phone || (c.mobile ? "+" + c.mobile : ""), place = c.info?.address;
+  const talk = c.whatsapp || contact[0]?.href, to = (href, en, sp) => ({ href, label: es ? sp : en });
+  if (goal === "call" && phone) action = to("tel:" + phone.replace(/[^\d+]/g, ""), "Call now", "Llamar ahora");
+  else if (goal === "visit" && place) action = to("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place), "Get directions", "Cómo llegar");
+  else if (goal === "book" && booking) action = to(booking.href, "Book", "Reservar");
+  else if (goal === "buy" && buying) action = to(buying.href, "Buy", "Comprar");
+  else if (goal === "book" && talk) action = to(talk, "Book", "Reservar");
+  else if (goal === "buy" && talk) action = to(talk, "Order", "Pedir");
+  else if (goal === "enquire" && talk) action = to(talk, "Ask us", "Consultar");
   // a clear button ("Reservar", "Comprar") is never reworded by the AI
-  if (action && design?.action && !/reserv|compr|pedir|\bbook|\bbuy|\border|\bcita\b|presupuesto|contact|llam|whatsapp/i.test(action.label)) action = { href: action.href, label: design.action };
+  if (action && design?.action && !/reserv|compr|pedir|\bbook|\bbuy|\border|\bcita\b|presupuesto|contact|llam|whatsapp|\bcall|llegar|directions|consultar|ask us/i.test(action.label)) action = { href: action.href, label: design.action };
   // a product's own photo is not repeated as the page banner
   return { s, hero: offers.some(o => o.pic && o.pic.src === hero?.src) ? null : hero, offers, stats, said, contact, legal, action };
 }
@@ -948,8 +959,33 @@ h1::after{content:"";display:block;width:min(100%,5.2em);height:.18em;margin-top
 :focus-visible{outline:3px solid var(--ac);outline-offset:3px}
 .btn,.go{min-height:48px;box-shadow:none}footer a{display:inline-block;padding-block:10px}
 @supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.tile,blockquote,.end{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}@keyframes rise{from{translate:0 28px}}}}`;
+// hand-drawn touches: a brush line under each heading and an arrow beside the main button
+const ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M56 8C40 36 22 34 6 22M5 34L5 21L18 19'/%3E%3C/svg%3E")`;
+const scribble = loud => `
+h2::after{content:"";display:block;width:4.5em;max-width:100%;height:.3em;margin-top:.12em;background:${loud};-webkit-mask:${STROKE} center/100% 100% no-repeat;mask:${STROKE} center/100% 100% no-repeat}
+.hero>.go::after,.hero>div>.go::after{content:"";position:absolute;left:calc(100% + 10px);top:4px;width:48px;height:32px;background:var(--fg);-webkit-mask:${ARROW} center/contain no-repeat;mask:${ARROW} center/contain no-repeat}
+.hero .go{position:relative}`;
+// opening hours written as text, in the form search engines understand
+function hourSpecs(lines) {
+  const NAMES = ["lunes|monday|mon", "martes|tuesday|tue", "mi[eé]rcoles|wednesday|wed", "jueves|thursday|thu", "viernes|friday|fri", "s[aá]bados?|saturday|sat", "domingos?|sunday|sun"];
+  const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const any = new RegExp("(?<!\\p{L})(" + NAMES.join("|") + ")(?!\\p{L})", "giu");
+  return (lines || []).flatMap(line => {
+    const found = [...line.matchAll(any)], times = [...line.matchAll(/(\d{1,2})[:.h](\d{2})/g)].map(m => m[1].padStart(2, "0") + ":" + m[2]);
+    if (!found.length || times.length < 2 || times.length % 2 || /cerrado|closed|\b[ap]\.?m\b/i.test(line)) return [];
+    const at = found.map(m => NAMES.findIndex(n => new RegExp("^(" + n + ")$", "iu").test(m[0])));
+    const range = at.length === 2 && /^\s*(a|al|to|[-–—])\s*$/i.test(line.slice(found[0].index + found[0][0].length, found[1].index));
+    const days = range && at[1] > at[0] ? WEEK.slice(at[0], at[1] + 1) : at.map(i => WEEK[i]);
+    return times.filter((_, i) => !(i % 2)).map((opens, i) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: days, opens, closes: times[i * 2 + 1] }));
+  });
+}
 // lets search engines and AI assistants read who this is
-const facts4bots = c => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: c.site, description: c.desc || undefined, telephone: c.mobile ? "+" + c.mobile : undefined, sameAs: c.social.length ? c.social.map(l => l.href) : undefined }).replace(/</g, "\\u003c")}<\/script>`;
+const facts4bots = c => {
+  const i = c.info || {}, hours = hourSpecs(i.hours);
+  return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": i.address ? "LocalBusiness" : "Organization", name: c.site, description: c.desc || undefined,
+    telephone: i.phone || (c.mobile ? "+" + c.mobile : undefined), email: i.email || undefined, address: i.address || undefined, openingHoursSpecification: i.address && hours.length ? hours : undefined,
+    sameAs: c.social.length ? c.social.map(l => l.href) : undefined }).replace(/</g, "\\u003c")}<\/script>`;
+};
 
 // links back to the site being redesigned; data-original keeps them pointing there in downloads
 const origin = c => /^https?:/i.test(c.base || "") ? c.base : "";
@@ -975,7 +1011,8 @@ h1,h2{font-weight:400;letter-spacing:-.025em;line-height:1.05}h1{font-size:clamp
 img{border-radius:2px;border:10px solid #fff;box-shadow:4px 6px 0 #0002;rotate:-1.4deg}.tile:nth-child(even) img{rotate:1.6deg}
 .stats{border:0;gap:20px}.stats b{padding:14px 22px;background:${loud};color:${ink(loud)};rotate:-3deg;box-shadow:3px 4px 0 #0003}.stats b:nth-child(even){rotate:2.5deg;background:#ffe45c;color:#111}
 .tile{border:2px solid var(--fg);border-radius:4px;background:#fffdf6;box-shadow:6px 6px 0 var(--fg)}.tile:nth-child(even){rotate:.6deg}.bento{gap:28px}
-.go{border-radius:4px;border:2px solid var(--fg);box-shadow:4px 4px 0 var(--fg);rotate:-1deg}blockquote{rotate:-.8deg}.end{border-top:3px dashed var(--fg)}` },
+.go{border-radius:4px;border:2px solid var(--fg);box-shadow:4px 4px 0 var(--fg);rotate:-1deg}blockquote{rotate:-.8deg}.end{border-top:3px dashed var(--fg)}
+${scribble(loud)}` },
 
   glass: { name: "Liquid glass", bg: "#eef4ff", accent: "#4b4ded", head: "Inter", text: "Inter", css: loud => `
 body{background:radial-gradient(50vw 50vh at 8% 8%,color-mix(in srgb,${loud} 38%,transparent),transparent 70%),radial-gradient(55vw 55vh at 100% 35%,#3df5ff66,transparent 70%),radial-gradient(60vw 50vh at 30% 100%,#ff9ecb55,transparent 70%),var(--bg);background-attachment:fixed}
@@ -1000,13 +1037,15 @@ h1,h2{font-stretch:125%;text-transform:none}h1{font-weight:900;font-size:clamp(3
 @supports (animation-timeline:view()){h2{animation:stretch linear both;animation-timeline:view();animation-range:entry 0% cover 40%}@keyframes stretch{from{font-stretch:60%;font-weight:300}to{font-stretch:125%;font-weight:800}}}}` },
 
   brutal: { name: "Neo-brutalism", bg: "#fff6d6", accent: "#2b3bff", head: "Space Grotesk", text: "Space Grotesk", css: loud => `
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:${GRAIN};opacity:.09;z-index:20}
 .hero{margin-top:8px}h1{letter-spacing:-.04em}
-img{border:4px solid #000;border-radius:0;box-shadow:8px 8px 0 #000}
-.tile,.tile:first-child:nth-last-child(n+2),blockquote,.stats b{border:4px solid #000;border-radius:0;box-shadow:8px 8px 0 #000;background:#fff}
-.tile:nth-child(3n+2){background:#c8ff4d}.tile:nth-child(3n){background:#ffb3e6}.tile p{color:#111}.tile .more{color:#000}.bento{gap:28px}
-.stats{border:0;gap:20px}.stats b{padding:12px 20px}blockquote{margin-top:64px;padding:32px}
-.go{border:4px solid #000;border-radius:0;box-shadow:6px 6px 0 #000}.go:hover{translate:3px 3px;box-shadow:3px 3px 0 #000}
-.top,.end{border-bottom:4px solid #000}.end{border-top:4px solid #000}` },
+img{border:1px solid #000;border-radius:0}
+.tile,.tile:first-child:nth-last-child(n+2),blockquote,.stats b{border:1px solid #000;border-radius:0;box-shadow:none;background:#fff}
+.tile:nth-child(3n+2){background:#c8ff4d}.tile:nth-child(3n){background:#ffb3e6}.tile p{color:#111}.tile .more{color:#000}.bento{gap:0}.tile{margin:0 -1px -1px 0}
+.stats{border:0;gap:0}.stats b{padding:12px 20px;margin-right:-1px}blockquote{margin-top:64px;padding:32px}
+.go{border:1px solid #000;border-radius:0;box-shadow:none}.go:hover{background:#000;color:#fff}
+.info .map,.info .go{border-radius:0}
+.top,.end{border-bottom:1px solid #000}.end{border-top:1px solid #000}` },
 
   scrolly: { name: "Scrollytelling and depth", bg: "#eef1f8", accent: "#1746d1", head: "Sora", text: "Sora", css: () => `
 h1{font-size:clamp(2.6rem,8vw,6rem)}.bento{display:block}
@@ -1039,7 +1078,9 @@ h1{font-size:clamp(2.6rem,8vw,6rem)}.tile,.tile:first-child:nth-last-child(n+2){
 h1,h2{font-weight:400}h1{font-size:clamp(2.8rem,8vw,6rem);line-height:1.02}
 .tile,.tile:first-child:nth-last-child(n+2){background:#fffaf1;border:1px solid #9aab8a;border-radius:180px 180px 28px 28px;padding-top:88px;box-shadow:none;text-align:center}
 .tile:nth-child(even){background:#e3e8d8}.tile img{border-radius:12px}.go{border-radius:99px}
-.end{margin-top:96px;background:#dfe5d2;border:0;border-radius:50% 50% 0 0/90px 90px 0 0;padding-inline:24px}` },
+.end{margin-top:96px;background:#dfe5d2;border:0;border-radius:50% 50% 0 0/90px 90px 0 0;padding-inline:24px}
+${scribble("var(--ac)")}
+.tile h2::after{margin-inline:auto}` },
 
   playful: { name: "Playful physics", bg: "#f3f6ff", accent: "#e0246a", head: "Bricolage Grotesque", text: "DM Sans", css: () => `
 h1{font-size:clamp(2.8rem,9vw,7rem)}
@@ -1059,7 +1100,8 @@ img{border:10px solid #fff;border-radius:2px;box-shadow:3px 6px 16px #0003;rotat
 .bento{gap:28px}.tile,.tile:first-child:nth-last-child(n+2){position:relative;border:0;border-radius:3px;background:#fff27a;box-shadow:4px 8px 18px #0002;rotate:-1.2deg}
 .tile:nth-child(3n+2){background:#bfe8ff;rotate:1.4deg}.tile:nth-child(3n){background:#ffd0e0;rotate:-.6deg}.tile p{color:#222}
 .tile::after{content:"";position:absolute;top:-12px;left:36%;width:110px;height:26px;background:#ffffffa8;box-shadow:0 1px 3px #0002;rotate:-4deg}
-.stats{border:0}.stats b{padding:8px 16px;background:#fff;rotate:2deg;box-shadow:3px 4px 0 ${loud}}blockquote{font-family:Caveat,cursive;font-size:2.4rem;rotate:-1deg}` },
+.stats{border:0}.stats b{padding:8px 16px;background:#fff;rotate:2deg;box-shadow:3px 4px 0 ${loud}}blockquote{font-family:Caveat,cursive;font-size:2.4rem;rotate:-1deg}
+${scribble(loud)}` },
 
   duotone: { name: "Duotone colour blocks", bg: "#f4f1ff", accent: "#2a14a8", head: "Anybody", text: "DM Sans", css: () => `
 h1,h2{font-weight:900}h1{font-size:clamp(2.8rem,9vw,7rem)}
@@ -1179,13 +1221,14 @@ ${INFO_CSS}
 <main>
 <section class="hero">${one ? "<div>" : ""}<h1${fitWords(title)}>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${ask || go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${look.ticker ? `<div class="ticker" aria-hidden="true"><div>${[1, 2].map(() => `<span>${esc((e.offers.length ? e.offers.map(o => short(o.title, 40)) : [short(c.site, 40)]).join(" \u2726 "))} \u2726</span>`).join("")}</div></div>` : ""}
+${ai && design.goal === "visit" ? infoSection(c) : ""}
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
   return `<article class="tile${size === 6 ? " wide" : ""}" style="--n:${size}">${o.pic ? img(o.pic) : ""}<div><h2>${esc(short(o.title, 80))}</h2>${o.price ? `<p><b>${esc(o.price)}</b></p>` : ""}${list ? `<ul>${list.map(([name, v]) => `<li>${e.action ? goes(pay(name), `<span>${esc(name)}</span><b>${esc(v)}</b>`, "row") : `<span>${esc(name)}</span><b>${esc(v)}</b>`}</li>`).join("")}</ul>` : o.text ? `<p>${esc(short(o.text, one ? 110 : 170))}</p>` : ""}${e.action && (list || PRICE.test(o.title + " " + o.text)) ? goes(pay(o.title), e.action.label, "more") : o.link ? back(o.link, MORE[c.lang.slice(0, 2).toLowerCase()] || MORE.en, "more") : ""}</div></article>`;
 }).join("")}</div>` : ""}
 ${extra.length ? `<div class="pics">${extra.map(b => `<a${SIZES.get(b.src)?.[0] >= SIZES.get(b.src)?.[1] * 1.7 ? ' class="wide"' : ""} href="${esc(b.src)}" target="_blank" rel="noopener"><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"></a>`).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
-${infoSection(c)}
+${ai && design.goal === "visit" ? "" : infoSection(c)}
 ${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
@@ -1208,7 +1251,9 @@ async function askAI(path, data) {
 }
 function outline(c) {
   const s = structure(c);
-  return { title: c.title.slice(0, 120), description: (c.desc || s.lead?.text || "").slice(0, 300), lang: c.lang, siteColour: c.color,
+  const i = c.info || {};
+  return { facts: { photos: c.blocks.filter(b => b.type === "img" && photo(b)).length, prices: c.blocks.some(b => /\d\s?€|€\s?\d|[$£]\s?\d/.test(b.text || "")), address: !!i.address, hours: !!i.hours?.length, phone: !!(i.phone || c.mobile) },
+    title: c.title.slice(0, 120), description: (c.desc || s.lead?.text || "").slice(0, 300), lang: c.lang, siteColour: c.color,
     sections: units(s.groups).slice(0, 24).map((u, i) => ({ i, heading: (u[0].g.title || u[0].g.cards?.[0].title || "").slice(0, 80),
       text: u.flatMap(x => x.g.cards ? x.g.cards.flatMap(k => [{ text: k.title }, ...k.blocks]) : x.g.blocks).map(b => b.text || "").join(" ").slice(0, 160),
       cards: u.reduce((n, x) => n + (x.g.cards?.length || 0), 0) })) };
@@ -1590,6 +1635,8 @@ function show() {
   const home = !page || page === pages[0], field = $("headline");
   field.disabled = !home;
   if (document.activeElement !== field) field.value = (now.querySelector("h1")?.textContent || "").replace(/\s+/g, " ").trim();
+  const why = theme === "ai" && design?.reason || "";
+  $("why").hidden = !why; $("why").textContent = why ? (lang === "es" ? "Por qué este diseño: " : "Why this design: ") + why : "";
   const info = details(current());
   if (document.activeElement !== $("addr")) $("addr").value = info.address || "";
   if (document.activeElement !== $("hours")) $("hours").value = (info.hours || []).join("\n");
@@ -1628,7 +1675,7 @@ async function direct(id, asked) {
     if (id !== job) return;
     const last = design?.style;
     const next = checkDesign(d, units(structure(content).groups).length);
-    if (!next.style || next.style === last) { const safe = LOOKS.filter(k => !["zero", "ambient", "anti", "room", "decay"].includes(k)); next.style = last ? safe[(safe.indexOf(last) + 1) % safe.length] : "bento"; }
+    if (!next.style || next.style === last || next.style === "dark") { const safe = LOOKS.filter(k => !["zero", "ambient", "anti", "room", "decay", "dark"].includes(k)); next.style = last ? safe[(safe.indexOf(last) + 1) % safe.length] : "bento"; }
     const source = content.title + content.desc + content.blocks.map(b => b.text || "").join(" ");
     if ((next.headline.match(/\d+/g) || []).some(n => !source.includes(n))) next.headline = "";
     if (!keepsSubject(next.headline, content)) next.headline = "";
@@ -1650,13 +1697,14 @@ async function rewrite(id) {
 }
 // the first draft takes its style from the kind of business, without waiting for the AI
 const TRADES = [ // earlier rows win a tie
+  ["collage", /guarder[ií]a|guarderia|escuela infantil|educacion infantil|nursery|preschool|ludoteca/g],
   ["zine", /pasteler|panader|reposter|bakery|pastry|cafeter|\bcafe\b|coffee|restaur|\bbar\b|taberna|meson|gastro|catering|comida|\bfood\b|florist|libreria|bookshop|artesan|craft/g],
   ["bio", /\bspa\b|wellness|bienestar|yoga|pilates|masaje|massage|belleza|beauty|estetica|peluquer|\bsalon\b|hotel|interior|organic|ecologic/g],
   ["talk", /viaje|travel|\btour|vacacion|holiday|booking|excursi/g],
   ["editorial", /arquitect|architect|abogad|lawyer|\blaw\b|consultor|consulting|joyer|jewel|inmobiliari|real estate|\bluxury\b|\blujo\b/g],
   ["swiss", /museo|museum|gestori|asesor|accountan|contab|seguros|insurance|clinic|dentist|medic|formacion|academia|school|colegio|industrial|fontaner|electricist|reformas|taller/g],
   ["eco", /\bong\b|\bngo\b|fundacion|charity|voluntari|sostenib|sustainab|medio ambiente/g],
-  ["dark", /software|developer|inteligencia artificial|artificial intelligence|cloud|cyber|fintech|crypto/g],
+  ["brutal", /software|developer|inteligencia artificial|artificial intelligence|cloud|cyber|fintech|crypto/g],
   ["glass", /\bapps?\b|saas|plataforma|platform|finanzas|finance|tecnolog/g],
   ["retro", /videojuego|gaming|arcade|\bretro\b|tatu|tattoo/g],
   ["collage", /musica|music|\bband\b|banda|streetwear/g],
