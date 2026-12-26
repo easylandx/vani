@@ -192,7 +192,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 39.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 40.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -217,7 +217,8 @@ body:not(.pro) :is(#dl,#send,#sendPub,#pub,#site,#again,#ready)::after{content:"
 <script>
 /* ---------- Vani Pro, as in Dropz: Stripe, then ?code=vani unlocks this browser ---------- */
 const STRIPE = "https://buy.stripe.com/6oUbJ03I30Cr9b08A80Jq0r";
-const isPro = () => { try { return localStorage.getItem("vani_pro") === "1"; } catch { return false; } };
+let proNow = false; // still unlocks for this visit if the browser refuses to save
+const isPro = () => { try { return proNow || localStorage.getItem("vani_pro") === "1"; } catch { return proNow; } };
 const proBox = document.getElementById("upg");
 function openUpg() {
   const es = (typeof lang === "string" ? lang : document.documentElement.lang) === "es", T = (en, s) => es ? s : en;
@@ -225,13 +226,14 @@ function openUpg() {
     `<ul><li>${T("Download", "Descargar")}</li><li>${T("Publish on Surge and Send to owner", "Publicar en Surge y Enviar al propietario")}</li><li>${T("AI design and improved copy", "Diseño con IA y mejora de textos")}</li><li>${T("Redesign the whole site", "Rediseñar la web completa")}</li></ul>
     <a class="buy" href="${STRIPE}" target="_blank" rel="noopener">${T("Get Vani Pro", "Conseguir Vani Pro")}</a>
     <p>${T("After paying you come back here and Pro unlocks by itself. Or type your code:", "Tras pagar vuelves aquí y Pro se desbloquea solo. O escribe tu código:")}</p>
-    <input id="ucode" autocomplete="off" autocapitalize="none" aria-label="${T("Unlock code", "Código de desbloqueo")}"><button type="button" id="uGo">${T("Unlock", "Desbloquear")}</button><p id="umsg" role="status"></p>`) +
+    <input id="ucode" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${T("Unlock code", "Código de desbloqueo")}"><button type="button" id="uGo">${T("Unlock", "Desbloquear")}</button><p id="umsg" role="status"></p>`) +
     `<button type="button" id="uX">${T("Close", "Cerrar")}</button>`;
   if (!proBox.open) proBox.showModal();
 }
 function unlock(code) {
-  if (String(code || "").trim().toLowerCase() !== "vani") return false;
-  try { localStorage.setItem("vani_pro", "1"); } catch { return false; }
+  // phone keyboards add capitals, spaces or a full stop; some people paste the whole link
+  if (String(code || "").toLowerCase().replace(/^.*code=/, "").replace(/[^a-z0-9]/g, "") !== "vani") return false;
+  proNow = true; try { localStorage.setItem("vani_pro", "1"); } catch {}
   document.body.classList.add("pro"); return true;
 }
 document.body.classList.toggle("pro", isPro());
@@ -240,8 +242,9 @@ document.getElementById("pro").setAttribute("aria-label", "Vani Pro");
 proBox.onclick = e => {
   if (e.target === proBox || e.target.id === "uX") return proBox.close();
   if (e.target.id !== "uGo") return;
-  if (unlock(document.getElementById("ucode").value)) openUpg(); else document.getElementById("umsg").textContent = "✕";
+  if (unlock(document.getElementById("ucode").value)) openUpg(); else document.getElementById("umsg").textContent = (typeof lang === "string" ? lang : document.documentElement.lang) === "es" ? "Ese código no es correcto." : "That code is not correct.";
 };
+proBox.onkeydown = e => { if (e.key === "Enter" && e.target.id === "ucode") { e.preventDefault(); document.getElementById("uGo").click(); } };
 // locked buttons stop here, before their own handlers run
 addEventListener("click", e => { if (!isPro() && e.target.closest("#dl,#send,#sendPub,#pub,#site,#again,#ready")) { e.preventDefault(); e.stopImmediatePropagation(); openUpg(); } }, true);
 addEventListener("change", e => { if (!isPro() && e.target.id === "copy") { e.target.checked = false; e.stopImmediatePropagation(); openUpg(); } }, true);
@@ -1840,7 +1843,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 39.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 39.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 40.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 40.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
