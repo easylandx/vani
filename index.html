@@ -192,7 +192,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 38.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 39.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -209,6 +209,46 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 </div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<button type="button" id="pro">⭐</button>
+<dialog id="upg" style="max-width:min(420px,calc(100vw - 32px));border:0;border-radius:20px;padding:24px"></dialog>
+<style>#pro{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #063b40;font-size:1.2rem}body.pro #pro{background:#c6ff3d}
+body:not(.pro) :is(#dl,#send,#sendPub,#pub,#site,#again,#ready)::after{content:" ⭐"}
+#upg::backdrop{background:#0008}#upg .buy{display:block;text-align:center;background:#c6ff3d;color:#063b40;border-radius:99px;padding:12px;font-weight:700;text-decoration:none}#upg input{width:100%;box-sizing:border-box;margin:8px 0}</style>
+<script>
+/* ---------- Vani Pro, as in Dropz: Stripe, then ?code=vani unlocks this browser ---------- */
+const STRIPE = "https://buy.stripe.com/6oUbJ03I30Cr9b08A80Jq0r";
+const isPro = () => { try { return localStorage.getItem("vani_pro") === "1"; } catch { return false; } };
+const proBox = document.getElementById("upg");
+function openUpg() {
+  const es = (typeof lang === "string" ? lang : document.documentElement.lang) === "es", T = (en, s) => es ? s : en;
+  proBox.innerHTML = `<h2>Vani Pro ⭐</h2>` + (isPro() ? `<p>${T("Pro is unlocked on this device. Thank you!", "Pro está desbloqueado en este dispositivo. ¡Gracias!")}</p>` :
+    `<ul><li>${T("Download", "Descargar")}</li><li>${T("Publish on Surge and Send to owner", "Publicar en Surge y Enviar al propietario")}</li><li>${T("AI design and improved copy", "Diseño con IA y mejora de textos")}</li><li>${T("Redesign the whole site", "Rediseñar la web completa")}</li></ul>
+    <a class="buy" href="${STRIPE}" target="_blank" rel="noopener">${T("Get Vani Pro", "Conseguir Vani Pro")}</a>
+    <p>${T("After paying you come back here and Pro unlocks by itself. Or type your code:", "Tras pagar vuelves aquí y Pro se desbloquea solo. O escribe tu código:")}</p>
+    <input id="ucode" autocomplete="off" autocapitalize="none" aria-label="${T("Unlock code", "Código de desbloqueo")}"><button type="button" id="uGo">${T("Unlock", "Desbloquear")}</button><p id="umsg" role="status"></p>`) +
+    `<button type="button" id="uX">${T("Close", "Cerrar")}</button>`;
+  if (!proBox.open) proBox.showModal();
+}
+function unlock(code) {
+  if (String(code || "").trim().toLowerCase() !== "vani") return false;
+  try { localStorage.setItem("vani_pro", "1"); } catch { return false; }
+  document.body.classList.add("pro"); return true;
+}
+document.body.classList.toggle("pro", isPro());
+document.getElementById("pro").onclick = openUpg;
+document.getElementById("pro").setAttribute("aria-label", "Vani Pro");
+proBox.onclick = e => {
+  if (e.target === proBox || e.target.id === "uX") return proBox.close();
+  if (e.target.id !== "uGo") return;
+  if (unlock(document.getElementById("ucode").value)) openUpg(); else document.getElementById("umsg").textContent = "✕";
+};
+// locked buttons stop here, before their own handlers run
+addEventListener("click", e => { if (!isPro() && e.target.closest("#dl,#send,#sendPub,#pub,#site,#again,#ready")) { e.preventDefault(); e.stopImmediatePropagation(); openUpg(); } }, true);
+addEventListener("change", e => { if (!isPro() && e.target.id === "copy") { e.target.checked = false; e.stopImmediatePropagation(); openUpg(); } }, true);
+{ const q = new URLSearchParams(location.search);
+  if (q.has("code")) { const ok = unlock(q.get("code")); q.delete("code"); history.replaceState(history.state, "", location.pathname + (q.size ? "?" + q : "") + location.hash); if (ok) openUpg(); } }
+</script>
+
 <script>
 "use strict";
 const WORKER = "https://vani.paniaguai.workers.dev";
@@ -1420,6 +1460,7 @@ function useDesign(d) {
 }
 $("ready").onclick = () => waiting && useDesign(waiting);
 async function direct(id, asked) {
+  if (!isPro()) return asked && openUpg(); // AI is a Pro feature
   const before = theme; waiting = null; $("ready").hidden = true;
   aiButton("AI is designing…", true); say("The AI is designing your page. The other styles work meanwhile.");
   try {
@@ -1483,7 +1524,7 @@ function redesign(html, url, kept) {
   $("out").hidden = false; show();
   measure(c).then(() => { if (id === job) show(); });
   $("slug").value = slugify(c.site) || "my-site";
-  if (!kept) direct(id).then(() => { if (id === job && $("copy").checked) return rewrite(id); });
+  if (!kept && isPro()) direct(id).then(() => { if (id === job && $("copy").checked) return rewrite(id); });
 }
 
 async function run(job) {
@@ -1799,7 +1840,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 38.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 38.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 39.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 39.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
