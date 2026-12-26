@@ -152,6 +152,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 </details>
 <p id="noSave" role="alert" hidden style="color:#b3261e">This browser is not saving your history. Check private mode and the site data settings.</p>
 <div id="status" role="status"></div>
+<button type="button" id="ready" class="main" hidden style="margin:8px 0">AI design ready: view it</button>
 <section id="out" hidden>
   <ul id="stats"></ul>
   <div class="row" id="bar">
@@ -182,7 +183,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 33.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 34.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -742,7 +743,8 @@ function essentials(c, design, max = 3) {
   let action = direct ? { href: direct.href, label: verb }
     : c.whatsapp ? { href: c.whatsapp, label: verb + (es ? " por WhatsApp" : " on WhatsApp") }
     : contact[0] ? { href: contact[0].href, label: es ? (buy ? "Comprar" : "Reservar") : (buy ? "Buy" : "Book") } : s.cta;
-  if (action && design?.action) action = { href: action.href, label: design.action };
+  // a clear button ("Reservar", "Comprar") is never reworded by the AI
+  if (action && design?.action && !/reserv|compr|pedir|\bbook|\bbuy|\border|\bcita\b|presupuesto|contact|llam|whatsapp/i.test(action.label)) action = { href: action.href, label: design.action };
   return { s, hero, offers, stats, said, contact, legal, action };
 }
 const svgUrl = body => `url("data:image/svg+xml,${encodeURIComponent(body)}")`;
@@ -1371,21 +1373,38 @@ let aiLabel = "AI design";
 function aiButton(label, busy) {
   const b = $("styles").querySelector('[value="ai"]'); aiLabel = label; b.textContent = L(label); b.disabled = busy; $("again").disabled = busy;
 }
-async function direct(id) {
+// the AI headline must keep the services and the place named in the original title, or the original stays
+const plain = t => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+function keepsSubject(headline, title) {
+  const main = String(title).split(/\s[|–—-]\s|\|/)[0], got = new Set(plain(headline).match(/[\p{L}\d]+/gu) || []);
+  const keys = [...new Set((plain(main).match(/[\p{L}\d]{3,}/gu) || []).filter(w => !/^(and|the|for|with|your|our|los|las|del|con|para|por|una|sus)$/.test(w)))];
+  const place = /(?:^|\s)(?:en|in)\s+(\p{Lu}[\p{L}-]+)/u.exec(main)?.[1];
+  return (!place || got.has(plain(place))) && keys.filter(w => got.has(w)).length * 2 >= keys.length;
+}
+let waiting = null; // an AI design that has arrived but has not been viewed
+function useDesign(d) {
+  design = d; theme = "ai"; waiting = null; $("ready").hidden = true; show();
+  say("AI design ready" + (d.business ? ": read as " + d.business + "." : "."));
+}
+$("ready").onclick = () => waiting && useDesign(waiting);
+async function direct(id, asked) {
+  const before = theme; waiting = null; $("ready").hidden = true;
   aiButton("AI is designing…", true); say("The AI is designing your page. The other styles work meanwhile.");
   try {
     const o = outline(content);
     const d = await askAI("/api/design", design ? { ...o, previous: { style: design.style, colours: design.colors.ac, note: "make it clearly different from this" } } : o);
     if (id !== job) return;
     const last = design?.style;
-    design = checkDesign(d, units(structure(content).groups).length);
-    if (!design.style || design.style === last) { const safe = LOOKS.filter(k => !["zero", "ambient", "anti", "room", "decay"].includes(k)); design.style = last ? safe[(safe.indexOf(last) + 1) % safe.length] : "bento"; }
+    const next = checkDesign(d, units(structure(content).groups).length);
+    if (!next.style || next.style === last) { const safe = LOOKS.filter(k => !["zero", "ambient", "anti", "room", "decay"].includes(k)); next.style = last ? safe[(safe.indexOf(last) + 1) % safe.length] : "bento"; }
     const source = content.title + content.desc + content.blocks.map(b => b.text || "").join(" ");
-    if ((design.headline.match(/\d+/g) || []).some(n => !source.includes(n))) design.headline = "";
-    theme = "ai"; show();
-    say("AI design ready" + (design.business ? ": read as " + design.business + "." : "."));
+    if ((next.headline.match(/\d+/g) || []).some(n => !source.includes(n))) next.headline = "";
+    if (!keepsSubject(next.headline, content.title)) next.headline = "";
+    // swap the page only when the person asked for it and has not picked another style since
+    if (asked && theme === before) useDesign(next);
+    else { waiting = next; $("ready").hidden = false; say("Ready."); }
   } catch (e) { if (id === job) say(e.message + " Keeping the current style.", true); }
-  if (id === job) aiButton(design ? "AI design" : "Retry AI design", false);
+  if (id === job) aiButton(design || waiting ? "AI design" : "Retry AI design", false);
 }
 async function rewrite(id) {
   say("Improving the copy…");
@@ -1400,7 +1419,7 @@ function redesign(html, url, kept) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; theme = kept?.theme || "bento"; aiButton("AI design", false); say(note || "Ready."); const id = ++job;
+  content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; waiting = null; $("ready").hidden = true; theme = kept?.theme || "bento"; aiButton("AI design", false); say(note || "Ready."); const id = ++job;
   original = { html, url: url || "" };
   if (url && !kept) remember(url, html);
   viewing = url || ""; syncHist();
@@ -1447,8 +1466,8 @@ for (const [group, looks] of Object.entries(MENU)) {
   $("styles").append(g);
 }
 $("styles").add(new Option("Everything on one page", "minimal"));
-$("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && !design) { $("styles").value = theme; return direct(job); } theme = k; show(); };
-$("again").onclick = () => direct(job);
+$("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && waiting) return useDesign(waiting); if (k === "ai" && !design) { $("styles").value = theme; return direct(job, true); } theme = k; show(); };
+$("again").onclick = () => direct(job, true);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 /* ---------- preview like Dropz: the whole page at a real width, scaled to fit, and the site's pages can be clicked ---------- */
 let devW = 1280, devH = 800, pageH = 0;
@@ -1725,12 +1744,12 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 33.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 33.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 34.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 34.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
 const ES_MENU = {
-  "AI design": "Diseño con IA", "Everything on one page": "Todo en una página",
+  "AI design": "Diseño con IA", "AI design ready: view it": "Diseño con IA listo: verlo", "Everything on one page": "Todo en una página",
   "Simple and fast": "Sencillo y rápido", "Tech and product": "Tecnología y producto", "Warm and personal": "Cálido y personal", "Motion and story": "Movimiento e historia", "Experimental": "Experimental",
   "Modular bento grid": "Cuadrícula bento", "Zine craft": "Fanzine artesanal", "Liquid glass": "Cristal líquido", "Editorial minimalism": "Minimalismo editorial", "Kinetic typography": "Tipografía cinética",
   "Neo-brutalism": "Neobrutalismo", "Scrollytelling and depth": "Relato con scroll y profundidad", "Retro web Y2K": "Web retro Y2K", "Ambient dark": "Oscuro ambiental", "Conversational": "Conversacional",
