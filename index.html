@@ -656,6 +656,8 @@ function nameFromHost(host) {
   return name.split(" ").map(w => w === "and" ? w : w[0].toUpperCase() + w.slice(1)).join(" ");
 }
 // a very long word gets a smaller headline instead of being cut
+// shrinks a title until its longest word fits on one line, so words are never cut
+const FIT_JS = `<script>(()=>{const fit=()=>{for(const h of document.querySelectorAll("h1,h2,h3")){if(h.dataset.fit!==undefined){h.style.cssText=h.dataset.fit;delete h.dataset.fit}if(!h.clientWidth||h.scrollWidth<=h.clientWidth+1)continue;h.dataset.fit=h.style.cssText;let s=parseFloat(getComputedStyle(h).fontSize);while(s>12&&h.scrollWidth>h.clientWidth+1)h.style.setProperty("font-size",--s+"px","important")}};addEventListener("load",fit);addEventListener("resize",fit);document.fonts&&document.fonts.ready.then(fit);fit()})()<\/script>`;
 const fitWords = t => { const n = Math.max(...String(t).split(/\s+/).map(w => w.length)); return n > 11 ? ` style="font-size:min(6rem,${(130 / n).toFixed(1)}cqi)!important"` : ""; };
 function structure(c) {
   const sections = [];
@@ -1235,11 +1237,11 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 :focus-visible{outline:3px solid var(--ac);outline-offset:3px}.go{min-height:48px}${VISIT_CSS}.end .go{margin-right:12px}footer a{padding-block:10px;display:inline-block}
 .top{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 ${look.css(loud)}
-.hero{container-type:inline-size;width:100%}h1,h2{overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
+.hero{container-type:inline-size;width:100%}h1,h2,h3{overflow-wrap:normal!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
 ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;aspect-ratio:auto!important}${one ? "" : "main .big,main .tile img{width:auto;max-width:100%;height:auto;max-height:min(70vh,560px);margin-inline:auto}"}.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}.pics a{display:block}.pics{grid-auto-flow:dense}main .pics a.wide{grid-column:1/-1}main .pics img{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/3!important;object-fit:cover!important;margin:0}@media(min-width:700px){.pics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1100px){.pics{grid-template-columns:repeat(4,minmax(0,1fr))}}main .pics a.wide img{aspect-ratio:auto!important;object-fit:contain!important}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
 main .hero>img.big.wide,main .hero>img.big.tall{width:100%;max-width:100%;height:auto;max-height:none;object-fit:cover!important}
 main .hero>img.big.wide{aspect-ratio:16/9!important}main .hero>img.big.tall{aspect-ratio:4/5!important}
-@media(min-width:800px){.hero.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;align-items:center}.hero.side h1{font-size:clamp(2.6rem,5vw,4.6rem)!important}main .hero.side>img.big.tall{margin-top:0}}
+@media(min-width:800px){.hero.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;align-items:center}.hero.side h1{font-size:clamp(2.6rem,5vw,4.6rem)!important}main .hero.side>img.big.tall{margin-top:0}.hero.side>div{container-type:inline-size}}
 @media(max-width:799px){main .hero>img.big.wide{aspect-ratio:4/3!important}}
 ${INFO_CSS}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}.top{position:static!important}.top nav{flex-wrap:nowrap!important;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap;scrollbar-width:none}.top nav a{flex:none}}</style></head><body>
@@ -1260,6 +1262,7 @@ ${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${g
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
 ${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : ""}${look.ambient ? `<script>const d=document.documentElement,h=new Date().getHours();d.dataset.t=h<6||h>=21?"night":h<11?"morning":h<18?"day":"evening";navigator.getBattery&&navigator.getBattery().then(b=>{if(!b.charging&&b.level<=.15)d.dataset.low=1})<\/script>` : ""}
 <p style="margin:0;padding:18px 20px calc(${c.whatsapp ? 96 : 24}px + env(safe-area-inset-bottom,0px));text-align:center;font-size:.85rem">Web designed by <a href="https://easylandx.github.io/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">EasyLandx</a></p>
+${FIT_JS}
 </body></html>`;
 }
 
