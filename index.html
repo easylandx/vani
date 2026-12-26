@@ -172,6 +172,10 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
     </div>
   </div>
   <label class="row" style="margin-bottom:12px">Headline <input id="headline" type="text" maxlength="90" style="flex:1;min-width:0"></label>
+  <details id="bizBox" style="margin-bottom:12px"><summary>Business details (address, hours, map)</summary>
+    <input id="addr" type="text" placeholder="Paste the address from Google Maps" aria-label="Address">
+    <textarea id="hours" rows="4" placeholder="Opening hours, one line for each" aria-label="Opening hours"></textarea>
+  </details>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
   <div class="row" style="margin-bottom:12px"><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select></div>
   <details id="pubBox"><summary>Publish online (free, on Surge.sh)</summary>
@@ -434,6 +438,67 @@ function mobileNumber(doc, lang) {
   return "";
 }
 
+/* ---------- business details: address, opening hours, phone, email, map ---------- */
+const STREET = /(?<!\p{L})(c\/|calle|avda\.?|avenida|av\.|plaza|pza\.?|paseo|p[º°]|camino|carretera|ctra\.?|ronda|traves[ií]a|glorieta)\s*\p{L}.{1,70}?(\d+|s\/n)|\b\d+[a-z]?,?\s+(\p{Lu}[\p{L}'’]+\s){1,4}(Street|St\.|Road|Rd\.|Avenue|Ave\.|Lane|Drive|Boulevard)(?!\p{L})/iu;
+const DAY = /(?<!\p{L})(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|festivos|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)(?!\p{L})/iu;
+const TIMES = /\d{1,2}([:.h]\d{2}|\s?(am|pm|h)(?!\p{L}))|cerrado|closed/iu;
+const isMap = u => /^https:\/\/((www\.|maps\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(u);
+function businessInfo(doc) {
+  const info = { address: "", hours: [], phone: "", email: "", mapLink: "", mapEmbed: "" };
+  const text = v => typeof v === "string" ? clean(v) : "";
+  // 1. the details written for search engines
+  const read = o => {
+    if (!o || typeof o !== "object") return;
+    if (Array.isArray(o)) return o.forEach(read);
+    const a = o.address;
+    info.address ||= text(a) || (a && typeof a === "object" ? [a.streetAddress, [text(a.postalCode), text(a.addressLocality)].join(" "), a.addressRegion].map(text).filter(Boolean).join(", ") : "");
+    info.phone ||= text(o.telephone); info.email ||= text(o.email).replace(/^mailto:/i, "");
+    if (!info.hours.length && o.openingHours) info.hours = [].concat(o.openingHours).map(text).filter(Boolean);
+    Object.values(o).forEach(read);
+  };
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach(x => { try { read(JSON.parse(x.textContent)); } catch {} });
+  // 2. Google Maps links and embedded maps
+  doc.querySelectorAll("iframe").forEach(f => { const u = f.getAttribute("data-src") || f.getAttribute("src") || ""; if (isMap(u) && /embed/i.test(u)) info.mapEmbed ||= u; });
+  info.mapLink = [...doc.querySelectorAll("a[href]")].map(a => a.getAttribute("href")).find(isMap) || "";
+  // 3. the words on the page, one line for each block
+  const body = doc.body.cloneNode(true);
+  body.querySelectorAll("script,style,noscript,template").forEach(e => e.remove());
+  body.querySelectorAll("br,p,div,li,address,h1,h2,h3,h4,h5,h6,tr,section,footer,header").forEach(e => { e.prepend("\n"); e.append("\n"); });
+  const lines = body.textContent.split("\n").map(clean).filter(Boolean);
+  if (!info.address) {
+    const i = lines.findIndex(l => l.length < 160 && STREET.test(l));
+    if (i >= 0) {
+      const out = [lines[i]];
+      for (const l of lines.slice(i + 1, i + 3)) if (/(?<!\d)\d{5}(?!\d)/.test(l) && l.length < 60 || out.length > 1 && /^\p{Lu}[\p{L} ]{2,25}$/u.test(l)) out.push(l); else break;
+      info.address = out.join(", ").replace(/^(direcci[oó]n|address)\s*:\s*/i, "");
+    }
+  }
+  if (!info.hours.length) lines.forEach((l, i) => {
+    if (l.length > 90 || !DAY.test(l)) return;
+    const next = lines[i + 1] || "", row = TIMES.test(l) ? l : next.length < 40 && TIMES.test(next) && !DAY.test(next) ? l + " " + next : "";
+    if (row && info.hours.length < 8 && !info.hours.includes(row)) info.hours.push(row);
+  });
+  const href = start => doc.querySelector(`a[href^="${start}"]`)?.getAttribute("href").slice(start.length).split("?")[0] || "";
+  info.phone ||= href("tel:") || /(?<!\p{L})(?:tel[eé]?f?(?:ono)?|tlf|phone)\.?\s*:?\s*(\+?\d[\d ().-]{7,}\d)/iu.exec(lines.join("\n"))?.[1] || "";
+  info.email ||= href("mailto:") || /[\w.+-]+@[\w-]+(\.[\w-]+)+/.exec(lines.join("\n"))?.[0] || "";
+  try { info.phone = decodeURIComponent(info.phone); info.email = decodeURIComponent(info.email); } catch {}
+  return info;
+}
+function infoSection(c) {
+  const i = c.info; if (!i || !(i.address || i.hours.length || i.mapEmbed || i.mapLink)) return "";
+  const es = !/^en/i.test(c.lang), q = encodeURIComponent(i.address);
+  const link = i.address ? "https://www.google.com/maps/search/?api=1&query=" + q : i.mapLink;
+  const embed = i.address ? "https://www.google.com/maps?q=" + q + "&output=embed" : i.mapEmbed;
+  const item = (label, html) => html ? `<div><h3>${label}</h3>${html}</div>` : "";
+  return `<section class="info"><h2>${es ? "Dónde estamos" : "Visit us"}</h2><div class="cols">${
+    item(es ? "Dirección" : "Address", i.address && `<p>${esc(i.address)}</p>`)}${
+    item(es ? "Horario" : "Opening hours", i.hours.map(h => `<p>${esc(h)}</p>`).join(""))}${
+    item(es ? "Contacto" : "Contact", (i.phone ? `<p><a href="tel:${esc(i.phone.replace(/[^\d+]/g, ""))}">${esc(i.phone)}</a></p>` : "") + (i.email ? `<p><a href="mailto:${esc(i.email)}">${esc(i.email)}</a></p>` : ""))
+  }</div>${link ? `<a class="go" href="${esc(link)}" target="_blank" rel="noopener">${es ? "Cómo llegar (Google Maps)" : "Get directions (Google Maps)"}</a>` : ""}${
+    embed ? `<iframe class="map" src="${esc(embed)}" title="${es ? "Mapa" : "Map"}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>` : ""}</section>`;
+}
+const INFO_CSS = ".info{margin-top:clamp(56px,9vw,112px)}.info .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;margin-top:24px}.info h3{margin:0 0 6px;font-size:1rem}.info p{margin:0}.info .map{display:block;width:100%;height:340px;border:0;border-radius:20px;margin-top:24px}";
+
 function extract(html, pageUrl) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   pageUrl ||= doc.querySelector('link[rel="canonical"]')?.getAttribute("href") || doc.querySelector('meta[property="og:url"]')?.content || "";
@@ -443,6 +508,7 @@ function extract(html, pageUrl) {
   let text = "", links = [];
   const lang = doc.documentElement.lang || "en";
   const { social, whatsapp } = contacts(doc, base);
+  const info = businessInfo(doc);
   doc.body.querySelectorAll(JUNK).forEach(e => e.remove());
   doc.body.querySelectorAll("script,style,noscript,template").forEach(e => { if (e.tagName !== "STYLE") e.remove(); });
   dropTemporary(doc); dropWarnings(doc); pairCards(doc);
@@ -557,7 +623,7 @@ function extract(html, pageUrl) {
   const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
   const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
   const keep = blocks.filter(b => !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
-  return { social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: clean(meta("description") || meta("og:description") || ""), lang: doc.documentElement.lang || "en",
+  return { info, social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: clean(meta("description") || meta("og:description") || ""), lang: doc.documentElement.lang || "en",
     site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l)), hero, color, base };
 }
 
@@ -1104,6 +1170,7 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 ${look.css(loud)}
 .hero{container-type:inline-size;width:100%}h1,h2{overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
 ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;aspect-ratio:auto!important}${one ? "" : "main .big,main .tile img{width:auto;max-width:100%;height:auto;max-height:min(70vh,560px);margin-inline:auto}"}.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}.pics a{display:block}.pics{grid-auto-flow:dense}main .pics a.wide{grid-column:1/-1}main .pics img{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/3!important;object-fit:cover!important;margin:0}@media(min-width:700px){.pics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1100px){.pics{grid-template-columns:repeat(4,minmax(0,1fr))}}main .pics a.wide img{aspect-ratio:auto!important;object-fit:contain!important}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
+${INFO_CSS}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}.top{position:static!important}.top nav{flex-wrap:nowrap!important;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap;scrollbar-width:none}.top nav a{flex:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
@@ -1115,6 +1182,7 @@ ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
 }).join("")}</div>` : ""}
 ${extra.length ? `<div class="pics">${extra.map(b => `<a${SIZES.get(b.src)?.[0] >= SIZES.get(b.src)?.[1] * 1.7 ? ' class="wide"' : ""} href="${esc(b.src)}" target="_blank" rel="noopener"><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"></a>`).join("")}</div>` : ""}
 ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>` : ""}
+${infoSection(c)}
 ${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
 <footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
@@ -1195,7 +1263,7 @@ function fileName(url, used) {
 function pageHtml(p) {
   if (!pages.length || p === pages[0]) return render(current(), theme, design);
   const d = design && { ...design, hero: design.hero === "statement" ? "center" : design.hero, order: units(structure(p.content).groups).map((_, i) => i), layouts: {} };
-  return render(p.content, theme, d);
+  return render({ ...p.content, info: null }, theme, d);
 }
 // for the download: links between redesigned pages point at the new files
 function menuName(title, site) {
@@ -1492,7 +1560,14 @@ async function read(url, live = () => true) {
 
 let design = null, better = null, job = 0;
 let ownHeadline = ""; // typed by the person; it wins over the proposed one
-const current = () => { const c = better && $("copy").checked ? better.content : content; return ownHeadline ? { ...c, headline: ownHeadline } : c; };
+let own = {}; // address and hours typed by the person
+function details(c) {
+  const out = { ...c.info };
+  // a contact page often has what the home page lacks
+  for (const p of pages) for (const [k, v] of Object.entries(p.content.info)) if (!out[k]?.length && v.length) out[k] = v;
+  return { ...out, ...own };
+}
+const current = () => { const c = better && $("copy").checked ? better.content : content; return { ...c, info: details(c), headline: ownHeadline }; };
 function show() {
   keepLook();
   const page = pages[+$("pages").value || 0];
@@ -1512,6 +1587,9 @@ function show() {
   const home = !page || page === pages[0], field = $("headline");
   field.disabled = !home;
   if (document.activeElement !== field) field.value = (now.querySelector("h1")?.textContent || "").replace(/\s+/g, " ").trim();
+  const info = details(current());
+  if (document.activeElement !== $("addr")) $("addr").value = info.address || "";
+  if (document.activeElement !== $("hours")) $("hours").value = (info.hours || []).join("\n");
   const list = better && $("copy").checked ? better.changes : [];
   $("changes").hidden = !list.length;
   $("changesN").textContent = L(list.length + " paragraphs rewritten. Check them before publishing.");
@@ -1595,7 +1673,7 @@ function redesign(html, url, kept) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; const note = listNote; listNote = ""; design = kept?.design || null; ownHeadline = (kept || past.find(x => x.url === url))?.headline || ""; better = null; waiting = null; $("ready").hidden = true; theme = (kept?.theme !== "bento" || kept.picked) && kept?.theme || suitedLook(c); aiButton("AI design", false); say(note || "Ready."); const id = ++job;
+  content = c; const note = listNote; listNote = ""; design = kept?.design || null; ownHeadline = (kept || past.find(x => x.url === url))?.headline || ""; own = { ...(kept || past.find(x => x.url === url))?.own }; better = null; waiting = null; $("ready").hidden = true; theme = (kept?.theme !== "bento" || kept.picked) && kept?.theme || suitedLook(c); aiButton("AI design", false); say(note || "Ready."); const id = ++job;
   original = { html, url: url || "" };
   if (url && !kept) remember(url, html);
   viewing = url || ""; syncHist();
@@ -1651,6 +1729,13 @@ $("headline").oninput = () => {
   clearTimeout(headTimer); headTimer = setTimeout(show, 300);
 };
 $("headline").onchange = show;
+function typed(key, value) {
+  own[key] = value;
+  const p = past.find(x => x.url === viewing); if (p) { p.own = own; savePast(); }
+  clearTimeout(headTimer); headTimer = setTimeout(show, 500);
+}
+$("addr").oninput = () => typed("address", $("addr").value.trim());
+$("hours").oninput = () => typed("hours", $("hours").value.split("\n").map(x => x.trim()).filter(Boolean));
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 /* ---------- preview like Dropz: the whole page at a real width, scaled to fit, and the site's pages can be clicked ---------- */
 let devW = 1280, devH = 800, pageH = 0;
@@ -1682,7 +1767,8 @@ const NAV = (whole) => `<script>(${(site, whole) => {
 }})(${JSON.stringify(siteHost()).replace(/</g, "\\u003c")},${whole})<\/script>`;
 // nothing scrolls in the whole-page view, so scroll effects are finished at once
 const STILL = "<style>*,*::before,*::after{animation-duration:1ms!important;animation-timeline:auto!important;animation-iteration-count:1!important}</style>";
-const linked = () => { const p = pages[+$("pages").value || 0]; return pages.length > 1 ? localise(output, p, pages) : output; };
+const noMap = html => html.replace(/<iframe class="map"[^>]*><\/iframe>/g, `<p style="margin-top:24px;padding:40px 16px;text-align:center;border:1px dashed;border-radius:20px">${lang === "es" ? "El mapa se ve en la web publicada o descargada" : "The map shows on the published or downloaded site"}</p>`);
+const linked = () => { const p = pages[+$("pages").value || 0]; return noMap(pages.length > 1 ? localise(output, p, pages) : output); };
 // a clicked link: show that page, redesigning it first if needed
 async function go(href) {
   let i = pages.findIndex(p => p.file === href.split("#")[0] || p.keys.includes(pageKey(href)));
@@ -1800,7 +1886,7 @@ async function openPast(n) {
   viewing = p.url; $("url").value = p.url; $("copy").checked = false; openList(false); syncHist();
   const html = await pageStore("readonly", s => s.get(p.url));
   if (mine !== pick) return;
-  const kept = { theme: p.theme, design: p.design, headline: p.headline };
+  const kept = { theme: p.theme, design: p.design, headline: p.headline, own: p.own };
   if (html) { try { redesign(html, p.url, kept); } catch (e) { $("out").hidden = true; say(e.message, true); } return; }
   $("out").hidden = true; /* so the site before is not taken for this one */
   say("Reading the page…");
@@ -1931,6 +2017,8 @@ const ES = {
   "Before / After": "Antes / Después", "Before": "Antes", "After": "Después", "Open original ↗": "Abrir original ↗",
   "Send to owner": "Enviar al propietario", "Publish preview": "Publicar vista previa", "Preview name": "Nombre de la vista previa",
   "Headline": "Titular",
+  "Business details (address, hours, map)": "Datos del negocio (dirección, horario, mapa)",
+  "Paste the address from Google Maps": "Pega la dirección de Google Maps", "Opening hours, one line for each": "Horario, una línea para cada día", "Address": "Dirección", "Opening hours": "Horario",
   "Your WhatsApp (for the button on the preview)": "Tu WhatsApp (para el botón de la vista previa)",
   "First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.": "Primero Vani publica una vista previa. Va marcada como propuesta y pide a los buscadores que no la incluyan. Cualquiera con el enlace puede verla.",
   "Owner’s WhatsApp (with country code)": "WhatsApp del propietario (con prefijo)", "Owner’s email": "Email del propietario", "Copy to": "Copia a", "Message": "Mensaje",
