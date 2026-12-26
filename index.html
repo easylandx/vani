@@ -150,6 +150,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <input id="worker" type="url" placeholder="https://vani.paniaguai.workers.dev" aria-label="Worker URL (leave empty for the default)">
   <p>Leave empty to use the Vani Worker. If it cannot read a page, Vani asks the free r.jina.ai reader, and the address you type is sent to that service.</p>
 </details>
+<p id="noSave" role="alert" hidden style="color:#b3261e">This browser is not saving your history. Check private mode and the site data settings.</p>
 <div id="status" role="status"></div>
 <section id="out" hidden>
   <ul id="stats"></ul>
@@ -181,7 +182,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 30.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 32.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1512,20 +1513,45 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------- history: every address entered, kept in this browser ---------- */
 const HKEY = "vani-history", HMAX = 100;
 let past = [], viewing = "", pick = 0, listNote = "";
-try { past = JSON.parse(localStorage.getItem(HKEY)) || []; } catch {}
+/* the list is kept twice, each copy stamped with its time, so that the newer one wins if a save ever fails */
+let stamp = 0;
+const asSaved = v => Array.isArray(v) ? { t: 0, list: v } : v && Array.isArray(v.list) ? v : null;
+const localCopy = () => { try { return asSaved(JSON.parse(localStorage.getItem(HKEY))); } catch { return null; } };
+{ const l = localCopy(); if (l) { past = l.list; stamp = l.t; } }
 /* page sources are too big for localStorage, so they go to IndexedDB */
-const pageDb = new Promise(ok => { try { const r = indexedDB.open("vani", 1); r.onupgradeneeded = () => r.result.createObjectStore("pages"); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
-const pageStore = async (mode, act) => { const db = await pageDb; if (!db) return; return new Promise(ok => { try { const r = act(db.transaction("pages", mode).objectStore("pages")); r.onsuccess = () => ok(r.result); r.onerror = () => ok(); } catch { ok(); } }); };
-/* The list lives in IndexedDB. localStorage is only a second copy: every app on this web address shares its small space,
-   and when that is full a save fails without any message. */
+let dbOpening = null;
+function pageDb() {
+  return dbOpening ||= new Promise(ok => { try {
+    const r = indexedDB.open("vani", 1); r.onupgradeneeded = () => r.result.createObjectStore("pages");
+    r.onsuccess = () => { r.result.onclose = () => { dbOpening = null; }; ok(r.result); }; r.onerror = () => { dbOpening = null; ok(null); };
+  } catch { dbOpening = null; ok(null); } });
+}
+/* phones can drop the database connection while the app is in the background: open it again and retry once */
+async function pageStore(mode, act, again = true) {
+  const db = await pageDb();
+  if (db) try {
+    return await new Promise((ok, no) => {
+      const tx = db.transaction("pages", mode), r = act(tx.objectStore("pages"));
+      tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => no(tx.error);
+    });
+  } catch {}
+  dbOpening = null;
+  if (again) return pageStore(mode, act, false);
+}
+/* Every app on this web address shares the small localStorage space; when it is full only IndexedDB saves. */
 function savePast() {
-  try { localStorage.setItem(HKEY, JSON.stringify(past)); } catch { try { localStorage.removeItem(HKEY); } catch {} }
-  pageStore("readwrite", s => s.put(past, HKEY));
+  const copy = { t: stamp = Date.now(), list: past };
+  let local = true;
+  try { localStorage.setItem(HKEY, JSON.stringify(copy)); } catch { local = false; try { localStorage.removeItem(HKEY); } catch {} }
+  /* if neither copy can be saved, say so instead of losing the list without a word */
+  pageStore("readwrite", s => s.put(copy, HKEY)).then(key => { $("noSave").hidden = key !== undefined || local; });
 }
 async function loadPast() { /* also picks up what another tab or window saved */
-  const kept = await pageStore("readonly", s => s.get(HKEY));
-  if (!Array.isArray(kept)) { if (past.length) savePast(); return syncHist(); }
-  past = kept; syncHist();
+  const db = asSaved(await pageStore("readonly", s => s.get(HKEY))), ls = localCopy();
+  let best = db && ls ? (ls.t > db.t ? ls : db) : db || ls;
+  if (db && ls && !db.t && !ls.t) best = { t: 0, list: [...db.list, ...ls.list.filter(p => !db.list.some(q => q.url === p.url))] }; /* from before the stamps: keep both */
+  if (best && best.t >= stamp) { past = best.list; stamp = best.t; if (!best.t) savePast(); }
+  syncHist();
 }
 loadPast();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPast(); });
@@ -1661,6 +1687,7 @@ const ES = {
   "Paste any web page. Get the same content in a completely new design.": "Pega cualquier página web. Obtén el mismo contenido con un diseño completamente nuevo.",
   "yourwebsite.com": "tuweb.com", "Website address": "Dirección de la web", "Redesign it": "Rediseñar",
   "Improve the copy with AI": "Mejorar textos con IA",
+  "This browser is not saving your history. Check private mode and the site data settings.": "Este navegador no está guardando tu historial. Revisa el modo privado y los ajustes de datos de sitios.",
   "Before / After": "Antes / Después", "Before": "Antes", "After": "Después", "Open original ↗": "Abrir original ↗",
   "Send to owner": "Enviar al propietario", "Publish preview": "Publicar vista previa", "Preview name": "Nombre de la vista previa",
   "First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.": "Primero Vani publica una vista previa. Va marcada como propuesta y pide a los buscadores que no la incluyan. Cualquiera con el enlace puede verla.",
@@ -1681,7 +1708,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 30.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 30.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 32.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 32.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
