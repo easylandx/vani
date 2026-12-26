@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#c6ff3d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta property="og:image" content="https://easylandx.github.io/vani/og.png">
+<meta property="og:image" content="https://easylandx.github.io/vani/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -192,7 +192,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 40.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 43.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -523,7 +523,8 @@ function extract(html, pageUrl) {
   walk(doc.body, "p"); flush();
 
   const h1 = blocks.find(b => b.type === "h" && b.level === 1);
-  const title = h1?.text || clean(meta("og:title") || doc.title) || new URL(base || "https://page.local").hostname;
+  const host = new URL(base || "https://page.local").hostname;
+  const title = [h1?.text, meta("og:title"), doc.title, meta("og:site_name")].map(t => clean(t || "")).find(t => t && !DOMAIN.test(t)) || nameFromHost(host);
   const uniq = a => [...new Map(a.map(l => [l.label + l.href, l])).values()];
   const hero = safeUrl(meta("og:image"), base);
   const color = /^#[0-9a-f]{6}$/i.test(meta("theme-color")) ? meta("theme-color") : "";
@@ -536,6 +537,16 @@ function extract(html, pageUrl) {
 }
 
 /* ---------- 2. restructure into sections ---------- */
+// a web address is not a headline: "tinsbrunchandfood.es" becomes "Tins Brunch and Food"
+const DOMAIN = /^(https?:\/\/)?(www\.)?[\p{L}\d-]+(\.[a-z]{2,})+\/?$/iu;
+function nameFromHost(host) {
+  const parts = host.replace(/^www\./, "").split(".");
+  const name = parts[0].replace(/(brunch|food|coffee|cafe|catering|studio|estudio|clinica|hotel|house|shop|store|tienda|restaurante|pasteleria|panaderia|peluqueria|abogados|madrid|barcelona)/g, " $1 ")
+    .replace(/(brunch|food|coffee) *and *(?=brunch|food|coffee)/g, "$1 and ").replace(/[-_]+/g, " ").replace(/ +/g, " ").trim();
+  return name.split(" ").map(w => w === "and" ? w : w[0].toUpperCase() + w.slice(1)).join(" ");
+}
+// a very long word gets a smaller headline instead of being cut
+const fitWords = t => { const n = Math.max(...String(t).split(/\s+/).map(w => w.length)); return n > 11 ? ` style="font-size:min(6rem,${(130 / n).toFixed(1)}cqi)!important"` : ""; };
 function structure(c) {
   const sections = [];
   let cur = { title: "", level: 1, blocks: [] };
@@ -1055,12 +1066,12 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 :focus-visible{outline:3px solid var(--ac);outline-offset:3px}.go{min-height:48px}${VISIT_CSS}.end .go{margin-right:12px}footer a{padding-block:10px;display:inline-block}
 .top{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 ${look.css(loud)}
-h1,h2{overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
+.hero{container-type:inline-size;width:100%}h1,h2{overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
 ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;aspect-ratio:auto!important}${one ? "" : "main .big,main .tile img{width:auto;max-width:100%;height:auto;max-height:min(70vh,560px);margin-inline:auto}"}.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}.pics a{display:block}main .pics img{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/3!important;object-fit:cover!important;margin:0}@media(min-width:700px){.pics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1100px){.pics{grid-template-columns:repeat(4,minmax(0,1fr))}}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
-<section class="hero">${one ? "<div>" : ""}<h1>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${ask || go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
+<section class="hero">${one ? "<div>" : ""}<h1${fitWords(title)}>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${ask || go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
 ${look.ticker ? `<div class="ticker" aria-hidden="true"><div>${[1, 2].map(() => `<span>${esc((e.offers.length ? e.offers.map(o => short(o.title, 40)) : [short(c.site, 40)]).join(" \u2726 "))} \u2726</span>`).join("")}</div></div>` : ""}
 ${e.offers.length ? `<div class="bento">${e.offers.map((o, i) => {
   const list = prices(o.text)?.slice(0, one ? 4 : 6), n = e.offers.length, size = list || n === 1 || (n === 3 && i === 0) ? 6 : (n === 3 ? i === 1 : i === 0) ? 4 : 2;
@@ -1843,7 +1854,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 40.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 40.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 43.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 43.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
