@@ -101,7 +101,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 #cmp{display:flex;gap:8px;height:100%}#cmp[hidden]{display:none}#cmp figure{flex:1;min-width:0;margin:0;display:flex;flex-direction:column}
 #cmp figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:0 2px 6px;font-size:.9rem;color:#063b40}#cmp figcaption a{color:#063b40}
 #cmp .pane{flex:1;min-height:0;overflow:hidden;border:1px solid #b9d96a;border-radius:10px;background:#fff}#cmp iframe{border:0;display:block;max-width:none;transform-origin:0 0}
-#pubs{margin-top:28px}#pubs h2{margin:0 0 8px;font-size:1.15rem}#pubsL{list-style:none;margin:0;padding:0}
+#pubs{margin-top:28px}#pubsH{font-weight:700;font-size:1.05rem;color:#063b40;background:#fff;border:1px solid #b9d96a;border-radius:14px;padding:12px 14px}#pubsNote{font-size:.85rem}#pubsL{list-style:none;margin:0;padding:0}
 #pubsL li{position:relative;background:#fff;border:1px solid #b9d96a;border-radius:14px;padding:10px 46px 10px 14px;margin-bottom:8px;overflow-wrap:anywhere}
 #pubsL p{margin:2px 0;font-size:.9rem}#pubsL a{color:#063b40}#pubsL small{color:#2f5a55}
 #pubsL button{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;color:#b3261e}
@@ -147,6 +147,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <ul><li>Only redesign sites you own or have permission to use.</li>
 <li>The page text goes to Cloudflare Workers AI only when you use AI design or improve the copy.</li>
 <li>Vani uses Google Analytics, which sets cookies, to count visits.</li>
+<li>Your list of published websites is saved by the Vani Worker, so your other devices can show it.</li>
 <li>If Vani cannot read a page, or a .com answers in Spanish, it asks the free r.jina.ai reader, which receives the address you typed.</li></ul>
 </div></div></dialog>
 <p class="sub">Paste any web page. Get the same content in a completely new design.</p>
@@ -205,8 +206,12 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<section id="pubs" hidden><h2 id="pubsH">Published websites</h2><ul id="pubsL"></ul></section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 54.</p>
+<details id="pubs"><summary id="pubsH">Published websites</summary>
+  <p id="pubsNote"></p>
+  <input id="pubsT" type="password" autocomplete="off" hidden>
+  <ul id="pubsL"></ul>
+</details>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 55.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1593,20 +1598,50 @@ async function toSurge(slug, token, proposal) {
 const pubList = () => { try { const v = JSON.parse(saved("vani-pubs") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 function showPubs() {
   const list = pubList(), es = lang === "es", link = u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?|\/$/g, ""))}</a>`;
-  $("pubs").hidden = !list.length;
+  $("pubsNote").textContent = pubState === "shared" ? (es ? "Compartida entre los dispositivos que usan tu mismo token de Surge." : "Shared between the devices that use your Surge token.")
+    : pubState === "off" ? (es ? "Solo en este dispositivo. Para compartirla, el Worker necesita un KV llamado PUBS." : "Only on this device. To share it, the Worker needs a KV binding named PUBS.")
+    : pubState === "error" ? (es ? "No se pudo sincronizar. Esta es la copia de este dispositivo." : "Could not sync. This is the copy on this device.")
+    : (es ? "Para ver las webs publicadas desde otros dispositivos, pega aquí el mismo token de Surge." : "To see sites published on your other devices, paste the same Surge token here.");
+  $("pubsT").hidden = !!saved("dz_surge");
+  $("pubsT").placeholder = $("pubsT").ariaLabel = es ? "Token de Surge" : "Surge token";
   $("pubsH").textContent = (es ? "Webs publicadas" : "Published websites") + ` (${list.length})`;
   $("pubsL").innerHTML = list.map((x, i) => `<li><b>${esc(x.name)}</b> <small>${x.preview ? (es ? "Vista previa" : "Preview") + " · " : ""}${new Date(x.at).toLocaleDateString(es ? "es-ES" : "en-GB")}</small>
 <p>${es ? "Nueva:" : "New:"} ${link(x.url)}</p><p>${es ? "Original:" : "Original:"} ${/^https?:/i.test(x.from) ? link(x.from) : es ? "HTML pegado" : "pasted HTML"}</p>
-<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button></li>`).join("");
+<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button></li>`).join("") || `<li>${es ? "Todavía no hay ninguna." : "None yet."}</li>`;
 }
+/* the same Surge token on two devices gives the same list; only a fingerprint of the token is sent */
+let pubState = "", pubQueue = Promise.resolve();
+const syncPubs = remove => pubQueue = pubQueue.then(async () => {
+  const token = saved("dz_surge");
+  if (!token) { pubState = ""; return showPubs(); }
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("vani-pubs:" + token));
+    const key = [...new Uint8Array(hash)].map(n => n.toString(16).padStart(2, "0")).join("");
+    const add = pubList().filter(x => x.k !== key);
+    const r = await fetch(workerUrl() + "/pubs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, add, remove }), signal: AbortSignal.timeout(15000) });
+    if (r.status === 501 || r.status === 405) pubState = "off";
+    else {
+      if (!r.ok) throw new Error();
+      const list = (await r.json()).list.map(x => ({ ...x, k: key }));
+      // anything published while we were waiting is kept, and goes up next time
+      const sent = new Set(add.map(x => x.url + x.at)), late = pubList().filter(x => x.k !== key && !sent.has(x.url + x.at));
+      saved("vani-pubs", JSON.stringify([...late, ...list.filter(x => !late.some(l => l.url === x.url))]));
+      pubState = "shared";
+    }
+  } catch { pubState = "error"; }
+  showPubs();
+});
 function notePub(url, from, name, preview) {
   saved("vani-pubs", JSON.stringify([{ url, from, name, preview: !!preview, at: Date.now() }, ...pubList().filter(x => x.url !== url)].slice(0, 200)));
-  showPubs();
+  showPubs(); syncPubs();
 }
 $("pubsL").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  saved("vani-pubs", JSON.stringify(pubList().filter((_, i) => i !== +b.dataset.i))); showPubs();
+  const gone = pubList()[+b.dataset.i];
+  saved("vani-pubs", JSON.stringify(pubList().filter((_, i) => i !== +b.dataset.i))); showPubs(); syncPubs(gone?.url);
 };
+$("pubs").ontoggle = () => { if ($("pubs").open) syncPubs(); };
+$("pubsT").onchange = () => { const t = $("pubsT").value.trim(); if (t) { saved("dz_surge", t); $("stoken").value = t; $("pubsT").value = ""; syncPubs(); } };
 const publish = () => working(async () => {
   const slug = slugify($("slug").value);
   $("slug").value = slug; $("live").textContent = "";
@@ -1989,6 +2024,7 @@ $("dl").onclick = download;
 $("pub").onclick = publish;
 $("getToken").onclick = getToken;
 $("stoken").value = saved("dz_surge");
+setTimeout(syncPubs); // after the rest of the page is ready
 $("site").onclick = () => wholeSite(job);
 $("pages").onchange = show;
 // full page opens inside a sandboxed frame so content from another site never runs as this app
@@ -2230,7 +2266,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 54.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 54.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 55.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 55.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -2312,6 +2348,7 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <ul><li>Rediseña solo sitios que sean tuyos o que tengas permiso para usar.</li>
 <li>El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos.</li>
 <li>Vani usa Google Analytics, que instala cookies, para contar las visitas.</li>
+<li>El Worker de Vani guarda tu lista de webs publicadas para mostrarla en tus otros dispositivos.</li>
 <li>Si Vani no puede leer una página, o un .com responde en español, se la pide al lector gratuito r.jina.ai, que recibe la dirección que has escrito.</li></ul>`;
 /* remember the English of every fixed text and attribute once, before anything changes */
 const FIXED = [];
