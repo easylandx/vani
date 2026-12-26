@@ -173,22 +173,20 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 27.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 29.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
 <h2 id="sendT">Send to owner</h2>
 <p>First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.</p>
 <div class="row"><input id="sslug" type="text" aria-label="Preview name"><span>.surge.sh</span></div>
-<button type="button" class="main" id="sendPub">Publish preview</button>
-<p id="sendStatus" role="status"></p>
-<div id="sendStep" hidden>
 <label>Owner’s WhatsApp (with country code)<input id="sphone" type="tel"></label>
 <label>Owner’s email<input id="smail" type="email"></label>
 <label>Copy to<input id="scc" type="email"></label>
 <label>Message<textarea id="smsg" rows="6"></textarea></label>
-<div class="row"><a class="go wapp" id="goWa">Open WhatsApp</a><a class="go" id="goMail">Open email</a></div>
-</div>
+<button type="button" class="main" id="sendPub">Publish preview</button>
+<p id="sendStatus" role="status"></p>
+<div id="sendStep" hidden><div class="row"><a class="go wapp" id="goWa">Open WhatsApp</a><a class="go" id="goMail">Open email</a></div></div>
 </div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -1235,6 +1233,7 @@ function sendLinks() {
   if ($("scc").value.trim()) q.unshift("cc=" + enc($("scc").value.trim()).replace(/%40/g, "@"));
   $("goMail").href = "mailto:" + enc($("smail").value.trim()).replace(/%40/g, "@") + "?" + q.join("&");
 }
+const linkMark = () => /^es/i.test(content.lang) ? "[enlace]" : "[link]";
 $("send").onclick = () => {
   const d = $("sendBox");
   sendUrl = ""; $("sendStep").hidden = true; $("sendStatus").textContent = "";
@@ -1242,6 +1241,10 @@ $("send").onclick = () => {
   $("sphone").value = content.mobile || /(?:wa\.me\/\+?|phone=\+?)(\d{6,})/.exec(content.whatsapp || "")?.[1] || "";
   $("smail").value = /href="mailto:([^"?&]+@[^"?&]+)/i.exec(output)?.[1] || "";
   $("scc").value = saved("vani-cc") || "easylandx@proton.me";
+  const name = content.site;
+  $("smsg").value = /^es/i.test(content.lang)
+    ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de diseño para la web de ${name}, sin compromiso:\n${linkMark()}\n¿Les gustaría comentarla?`
+    : `Hello! I’m writing from EasyLandx. I made a design idea for the ${name} website, with no obligation:\n${linkMark()}\nWould you like to talk about it?`;
   d.showModal();
 };
 $("sendPub").onclick = () => working(async () => {
@@ -1253,10 +1256,8 @@ $("sendPub").onclick = () => working(async () => {
   try {
     const { url } = await toSurge(slug, token, true);
     if (mine !== content) return;
-    sendUrl = url; const name = content.site;
-    $("smsg").value = /^es/i.test(content.lang)
-      ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de diseño para la web de ${name}, sin compromiso:\n${url}\n¿Les gustaría comentarla?`
-      : `Hello! I’m writing from EasyLandx. I made a design idea for the ${name} website, with no obligation:\n${url}\nWould you like to talk about it?`;
+    const box = $("smsg"), was = sendUrl || linkMark(); sendUrl = url;
+    box.value = box.value.includes(was) ? box.value.split(was).join(url) : box.value.includes(url) ? box.value : box.value.trimEnd() + "\n" + url;
     $("sendStep").hidden = false; sendLinks(); tell("Published."); say("Published.");
   } catch (e) { tell(e.message, true); say(e.message, true); }
   finally { $("sendPub").disabled = false; }
@@ -1501,10 +1502,22 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 const HKEY = "vani-history", HMAX = 100;
 let past = [], viewing = "", pick = 0, listNote = "";
 try { past = JSON.parse(localStorage.getItem(HKEY)) || []; } catch {}
-const savePast = () => { try { localStorage.setItem(HKEY, JSON.stringify(past)); } catch {} };
 /* page sources are too big for localStorage, so they go to IndexedDB */
 const pageDb = new Promise(ok => { try { const r = indexedDB.open("vani", 1); r.onupgradeneeded = () => r.result.createObjectStore("pages"); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
 const pageStore = async (mode, act) => { const db = await pageDb; if (!db) return; return new Promise(ok => { try { const r = act(db.transaction("pages", mode).objectStore("pages")); r.onsuccess = () => ok(r.result); r.onerror = () => ok(); } catch { ok(); } }); };
+/* The list lives in IndexedDB. localStorage is only a second copy: every app on this web address shares its small space,
+   and when that is full a save fails without any message. */
+function savePast() {
+  try { localStorage.setItem(HKEY, JSON.stringify(past)); } catch { try { localStorage.removeItem(HKEY); } catch {} }
+  pageStore("readwrite", s => s.put(past, HKEY));
+}
+async function loadPast() { /* also picks up what another tab or window saved */
+  const kept = await pageStore("readonly", s => s.get(HKEY));
+  if (!Array.isArray(kept)) { if (past.length) savePast(); return syncHist(); }
+  past = kept; syncHist();
+}
+loadPast();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPast(); });
 function remember(url, html) {
   if (!past.some(p => p.url === url)) past.push({ url });
   while (past.length > HMAX) { const old = past.shift(); pageStore("readwrite", s => s.delete(old.url)); }
@@ -1592,7 +1605,7 @@ $("hist").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.className === "del") return removePast(+b.dataset.x);
   if (b.className !== "clear") return openPast(+b.dataset.n);
-  past = []; viewing = ""; savePast(); pageStore("readwrite", s => s.clear()); syncHist(); openList(false);
+  past = []; viewing = ""; pageStore("readwrite", s => s.clear()); savePast(); syncHist(); openList(false);
 };
 $("prev").onclick = () => { const i = past.findIndex(p => p.url === viewing); openPast(i < 0 ? past.length - 1 : i - 1); };
 $("next").onclick = () => openPast(past.findIndex(p => p.url === viewing) + 1);
@@ -1626,7 +1639,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 27.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 27.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 29.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 29.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
