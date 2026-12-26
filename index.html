@@ -104,7 +104,8 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 #pubs{margin-top:28px}#pubsH{font-weight:700;font-size:1.05rem;color:#063b40;background:#fff;border:1px solid #b9d96a;border-radius:14px;padding:12px 14px}#pubsNote{font-size:.85rem}#pubsL{list-style:none;margin:0;padding:0}
 #pubsL li{position:relative;background:#fff;border:1px solid #b9d96a;border-radius:14px;padding:10px 46px 10px 14px;margin-bottom:8px;overflow-wrap:anywhere}
 #pubsL p{margin:2px 0;font-size:.9rem}#pubsL a{color:#063b40}#pubsL small{color:#2f5a55}
-#pubsL button{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;color:#b3261e}
+#pubsL button.kill{position:static;width:auto;height:auto;margin-top:6px;padding:6px 14px;border:1px solid #b3261e;border-radius:99px;background:#fff;color:#b3261e}
+#pubsL button[data-i]{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;color:#b3261e}
 </style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-C32H6BV2R3"></script>
@@ -1653,15 +1654,32 @@ function showPubs() {
   $("pubsH").textContent = (es ? "Webs publicadas" : "Published websites") + ` (${list.length})`;
   $("pubsL").innerHTML = list.map((x, i) => `<li><b>${esc(x.name)}</b> <small>${x.preview ? (es ? "Vista previa" : "Preview") + " · " : ""}${new Date(x.at).toLocaleDateString(es ? "es-ES" : "en-GB")}</small>
 <p>${es ? "Nueva:" : "New:"} ${link(x.url)}</p><p>${es ? "Original:" : "Original:"} ${/^https?:/i.test(x.from) ? link(x.from) : es ? "HTML pegado" : "pasted HTML"}</p>
-<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button></li>`).join("") || `<li>${es ? "Todavía no hay ninguna." : "None yet."}</li>`;
+<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button>${surgeHost(x.url) ? `<button type="button" class="kill" data-kill="${i}">${es ? "Borrar web" : "Delete site"}</button>` : ""}</li>`).join("") || `<li>${es ? "Todavía no hay ninguna." : "None yet."}</li>`;
 }
 function notePub(url, from, name, preview) {
   savePubs([{ url, from, name, preview: !!preview, at: Date.now() }, ...pubList().filter(x => x.url !== url)].slice(0, 200));
 }
 $("pubsL").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.kill !== undefined) return deleteSite(pubList()[+b.dataset.kill], b);
   savePubs(pubList().filter((_, i) => i !== +b.dataset.i));
 };
+function surgeHost(u) { try { const n = new URL(u).hostname; return /^[a-z0-9-]+\.surge\.sh$/.test(n) ? n : ""; } catch { return ""; } }
+async function deleteSite(x, button) {
+  const es = lang === "es", domain = x && surgeHost(x.url), token = $("stoken").value.trim();
+  if (!domain) return;
+  if (!token) { $("pubBox").open = true; $("stoken").focus(); return say(es ? "Añade tu token de Surge." : "Add your Surge token first.", true); }
+  if (!confirm(es ? `¿Borrar ${domain} de Surge? La web dejará de funcionar y no se puede deshacer.` : `Delete ${domain} from Surge? The site goes offline and this cannot be undone.`)) return;
+  button.disabled = true;
+  try {
+    const base = (store.get() || WORKER).replace(/\/+$/, "");
+    const r = await fetch(base + "/api/surge-delete", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ domain }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) throw new Error(d.error || (es ? "Actualiza el Worker de Vani en Cloudflare." : "Update the Vani Worker on Cloudflare."));
+    await savePubs(pubList().filter(p => surgeHost(p.url) !== domain));
+    say(es ? `${domain} borrada.` : `${domain} deleted.`);
+  } catch (e) { button.disabled = false; say(e.message, true); }
+}
 let justPublished = null;
 const publish = () => working(async () => {
   const slug = slugify($("slug").value);
