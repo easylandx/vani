@@ -96,6 +96,10 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 @media(max-width:340px){#top h1 b{padding:0 .28em}}
 @media(max-width:999px){ /* one column: the preview comes first, right under the address box */
 #out:not([hidden]){display:flex;flex-direction:column}#out>#stage{order:-1;flex:none;margin:8px 0 14px}#status[data-quiet]{display:none}}
+#ba[aria-pressed=true]{background:#063b40;color:#c6ff3d}
+#cmp{display:flex;gap:8px;height:100%}#cmp[hidden]{display:none}#cmp figure{flex:1;min-width:0;margin:0;display:flex;flex-direction:column}
+#cmp figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:0 2px 6px;font-size:.9rem;color:#063b40}#cmp figcaption a{color:#063b40}
+#cmp .pane{flex:1;min-height:0;overflow:hidden;border:1px solid #b9d96a;border-radius:10px;background:#fff}#cmp iframe{border:0;display:block;max-width:none;transform-origin:0 0}
 </style>
 </head>
 <body>
@@ -115,6 +119,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <li><b>Improve the copy</b> lets the AI rewrite some paragraphs and shows each change. Untick it to see your original text.</li></ul>
 <h3>Choose the look</h3>
 <ul><li>Pick from the <b>Design</b> list, or tap <b>Try another design</b> for a new AI design.</li>
+<li><b>Before / After</b> shows the original beside the new design.</li>
 <li>Check it with <b>Mobile</b>, <b>Desktop</b> and <b>Full page</b>.</li>
 <li><b>Redesign the whole site</b> also reads linked pages, up to 8 pages.</li></ul>
 <h3>Keep it or put it online</h3>
@@ -152,7 +157,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
     <label class="row">Design <select id="styles"></select></label>
     <div class="row">
       <button type="button" id="again">Try another design</button><button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
-      <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button><button type="button" class="main" id="send">Send to owner</button>
+      <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button><button type="button" class="main" id="send">Send to owner</button><button type="button" id="ba" aria-pressed="false">Before / After</button>
     </div>
   </div>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
@@ -171,9 +176,12 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
     <p id="live"></p>
   </details>
   <p id="source"></p>
-  <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
+  <div id="stage"><div id="cmp" hidden>
+<figure><figcaption><b>Before</b> <a id="origA" target="_blank" rel="noopener">Open original ↗</a></figcaption><div class="pane"><iframe id="pvOld" sandbox="" title="Before"></iframe></div></figure>
+<figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
+</div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 29.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 30.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1369,11 +1377,13 @@ async function rewrite(id) {
     better = r; show(); say(r.changes.length ? "Copy improved. Untick the box to see your original text." : "The AI found nothing safe to change.");
   } catch (e) { if (id === job) { $("copy").checked = false; say(e.message, true); } }
 }
+let original = { html: "", url: "" };
 function redesign(html, url, kept) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
   content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; theme = kept?.theme || "bento"; aiButton("AI design", false); say(note || "Ready."); const id = ++job;
+  original = { html, url: url || "" };
   if (url && !kept) remember(url, html);
   viewing = url || ""; syncHist();
   siteUrl = url; $("site").hidden = !url;
@@ -1426,6 +1436,7 @@ $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !bet
 let devW = 1280, devH = 800, pageH = 0;
 function fit() {
   const stage = $("stage"), fr = $("pv"), box = $("pvbox"), room = stage.clientWidth - 20; if (room <= 0) return;
+  if (comparing()) return fitCmp();
   const side = matchMedia("(min-width:1000px)").matches; /* wide screens: its own column. Desktop shows the whole page at once, Mobile scrolls */
   const h = pageH || devH, k = Math.min(1, room / devW, side ? (devW > 390 ? (stage.clientHeight - 20) / h : 1) : matchMedia("(min-width:900px)").matches ? Math.max(360, innerHeight - 160) / h : 1);
   fr.style.cssText = `width:${devW}px;height:${h}px;transform:scale(${k})`;
@@ -1611,6 +1622,36 @@ $("prev").onclick = () => { const i = past.findIndex(p => p.url === viewing); op
 $("next").onclick = () => openPast(past.findIndex(p => p.url === viewing) + 1);
 document.addEventListener("click", e => { if (e.target.isConnected && !e.target.closest(".field")) openList(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") openList(false); });
+/* ---------- before / after: the original page beside the new design ---------- */
+const comparing = () => $("ba").getAttribute("aria-pressed") === "true";
+function fitCmp() {
+  const stage = $("stage");
+  stage.style.height = matchMedia("(min-width:1000px)").matches ? "" : Math.round(Math.max(360, innerHeight * .7)) + "px";
+  for (const fr of [$("pvOld"), $("pvNew")]) {
+    const pane = fr.parentElement, k = Math.min(1, pane.clientWidth / devW); if (!k) continue;
+    fr.style.cssText = `width:${devW}px;height:${pane.clientHeight / k}px;transform:scale(${k});margin-left:${Math.max(0, (pane.clientWidth - devW * k) / 2)}px`;
+  }
+}
+/* the original is shown without its scripts, with its own address as the base for styles and pictures */
+function oldPage() {
+  const doc = new DOMParser().parseFromString(original.html, "text/html");
+  doc.querySelectorAll("script,base,meta[http-equiv]").forEach(e => e.remove());
+  if (original.url) { const b = doc.createElement("base"); b.href = original.url; doc.head.prepend(b); }
+  return "<!doctype html>" + doc.documentElement.outerHTML;
+}
+function renderCmp() {
+  if (!comparing()) return;
+  const old = oldPage(); if ($("pvOld").srcdoc !== old) $("pvOld").srcdoc = old;
+  $("pvNew").srcdoc = $("pv").srcdoc;
+  $("origA").hidden = !original.url; if (original.url) $("origA").href = original.url;
+  fitCmp();
+}
+new MutationObserver(renderCmp).observe($("pv"), { attributes: true, attributeFilter: ["srcdoc"] });
+$("ba").onclick = () => {
+  const on = !comparing();
+  $("ba").setAttribute("aria-pressed", on); $("cmp").hidden = !on; $("pvbox").hidden = on; $("stage").scrollTop = 0;
+  if (on) { renderCmp(); if (!matchMedia("(min-width:1000px)").matches) $("stage").scrollIntoView({ behavior: "smooth", block: "nearest" }); } else fit();
+};
 /* ---------- ES / EN (same flag button as Dropz) ---------- */
 const FLAG = {
 es:`<svg viewBox="0 0 750 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="750" height="500" fill="#c60b1e"/><rect y="125" width="750" height="250" fill="#ffc400"/></svg>`,
@@ -1620,6 +1661,7 @@ const ES = {
   "Paste any web page. Get the same content in a completely new design.": "Pega cualquier página web. Obtén el mismo contenido con un diseño completamente nuevo.",
   "yourwebsite.com": "tuweb.com", "Website address": "Dirección de la web", "Redesign it": "Rediseñar",
   "Improve the copy with AI": "Mejorar textos con IA",
+  "Before / After": "Antes / Después", "Before": "Antes", "After": "Después", "Open original ↗": "Abrir original ↗",
   "Send to owner": "Enviar al propietario", "Publish preview": "Publicar vista previa", "Preview name": "Nombre de la vista previa",
   "First Vani puts a preview online. It is marked as a proposal and asks search engines not to list it. Anyone with the link can see it.": "Primero Vani publica una vista previa. Va marcada como propuesta y pide a los buscadores que no la incluyan. Cualquiera con el enlace puede verla.",
   "Owner’s WhatsApp (with country code)": "WhatsApp del propietario (con prefijo)", "Owner’s email": "Email del propietario", "Copy to": "Copia a", "Message": "Mensaje",
@@ -1639,7 +1681,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 29.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 29.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 30.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 30.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -1706,6 +1748,7 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <li><b>Mejorar los textos</b> permite a la IA reescribir algunos párrafos y muestra cada cambio. Desmárcalo para ver tu texto original.</li></ul>
 <h3>Elige el aspecto</h3>
 <ul><li>Elige en la lista <b>Diseño</b>, o toca <b>Probar otro diseño</b> para un nuevo diseño con IA.</li>
+<li><b>Antes / Después</b> muestra el original junto al nuevo diseño.</li>
 <li>Revísalo con <b>Móvil</b>, <b>Ordenador</b> y <b>Página completa</b>.</li>
 <li><b>Rediseñar todo el sitio</b> lee también las páginas enlazadas, hasta 8 páginas.</li></ul>
 <h3>Guárdalo o publícalo</h3>
