@@ -38,8 +38,8 @@ button:disabled{opacity:.5;cursor:wait}
 details{margin-top:12px;color:#2f5a55}summary{cursor:pointer}details>*:not(summary){margin-top:10px}
 #status{min-height:24px;margin:14px 0}#status.err{color:#b3261e}
 #bar{justify-content:space-between;margin-bottom:12px}
-#stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none}
-#stats li{background:#fff;border-radius:14px;padding:8px 14px;color:#2f5a55;font-size:.85rem}#stats b{display:block;color:#063b40;font-size:1.25rem}
+#stats{display:flex;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+#stats li{flex:1;min-width:0;background:#fff;border-radius:12px;padding:6px 8px;color:#2f5a55;font-size:.75rem;line-height:1.25;text-align:center}#stats b{display:block;color:#063b40;font-size:1.15rem}
 .opt{display:flex;gap:8px;align-items:center;margin-top:12px;color:#2f5a55}.opt input{width:auto}
 #pubBox{margin:0 0 12px}#pubBox input:not([type=checkbox]){margin-bottom:8px}#slug{flex:1;width:auto}#live a{color:#063b40}
 #changes{margin:0 0 12px}#changes li{margin:10px 0}#changes del{display:block;opacity:.6}#changes ins{display:block;text-decoration:none;color:#063b40}
@@ -1384,7 +1384,7 @@ const download = () => working(async () => {
   if (built.files.length > 1) {
     if (!window.JSZip) throw new Error("The ZIP tool did not load. Check your connection and reload.");
     const zip = new JSZip(); built.files.forEach(([n, data]) => zip.file(n, data));
-    blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" }); name = "vani-site.zip";
+    blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" }); name = (slugify(content.site.split(",")[0]) || "website") + ".zip"; // named after the business
   } else blob = new Blob([built.files[0][1]], { type: "text/html" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   say("Downloaded." + imageNote(built));
