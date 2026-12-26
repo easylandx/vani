@@ -33,6 +33,7 @@ select{width:auto;max-width:100%}
 #url{flex:1 1 260px;width:auto}
 button{font:inherit;font-weight:700;border:1px solid #b9d96a;border-radius:99px;background:#fff;color:inherit;padding:11px 18px;cursor:pointer}
 button.main{background:#c6ff3d;color:#063b40;border-color:transparent}
+#site{background:#063b40;color:#c6ff3d;border-color:transparent}
 button[aria-pressed=true]{background:#c6ff3d;color:#063b40}
 button:disabled{opacity:.5;cursor:wait}
 details{margin-top:12px;color:#2f5a55}summary{cursor:pointer}details>*:not(summary){margin-top:10px}
@@ -170,7 +171,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <div class="row" id="bar">
     <label class="row">Design <select id="styles"></select></label>
     <div class="row">
-      <button type="button" id="again">Try another design</button><button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
+      <button type="button" id="again">Try another design</button><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select><button type="button" id="mob">Mobile</button><button type="button" id="desk">Desktop</button>
       <button type="button" id="open">Full page</button><button type="button" class="main" id="dl">Download</button><button type="button" class="main" id="send">Send to owner</button><button type="button" id="ba" aria-pressed="false">Before / After</button>
     </div>
   </div>
@@ -181,7 +182,6 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
     <textarea id="hours" rows="4" placeholder="Opening hours, one line for each" aria-label="Opening hours"></textarea>
   </details>
   <details id="changes" hidden><summary id="changesN"></summary><ul id="changesL"></ul></details>
-  <div class="row" style="margin-bottom:12px"><button type="button" id="site">Redesign the whole site</button><select id="pages" aria-label="Page to preview" hidden></select></div>
   <details id="pubBox"><summary>Publish online (free, on Surge.sh)</summary>
     <div class="row"><input id="slug" type="text" placeholder="page-name" aria-label="Page name"><span>.surge.sh</span></div>
     <input id="stoken" type="password" autocomplete="off" placeholder="Surge token" aria-label="Surge token">
@@ -201,7 +201,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 47.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 49.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -2089,7 +2089,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 47.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 47.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 49.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 47.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
