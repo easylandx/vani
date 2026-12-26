@@ -94,6 +94,8 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 #sendBox a.go{display:inline-block;margin-top:12px;padding:11px 18px;border-radius:99px;font-weight:700;text-decoration:none;background:#c6ff3d;color:#063b40}#sendBox a.wapp{background:#25d366}
 #top h1 b{display:inline-block;background:#c6ff3d;color:#063b40;border-radius:99px;padding:0 .4em;line-height:1.35}#top h1 b span{color:inherit}
 @media(max-width:340px){#top h1 b{padding:0 .28em}}
+@media(max-width:999px){ /* one column: the preview comes first, right under the address box */
+#out:not([hidden]){display:flex;flex-direction:column}#out>#stage{order:-1;flex:none;margin:8px 0 14px}#status[data-quiet]{display:none}}
 </style>
 </head>
 <body>
@@ -171,7 +173,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="source"></p>
   <div id="stage"><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 26.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 27.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1276,7 +1278,7 @@ async function getToken() {
 /* ---------- app ---------- */
 let content = null, theme = "bento", output = "";
 let said = "";
-const say = (msg, err) => { said = msg; $("status").textContent = L(msg); $("status").className = err ? "err" : ""; };
+const say = (msg, err) => { said = msg; $("status").textContent = L(msg); $("status").toggleAttribute("data-quiet", msg === "Ready."); $("status").className = err ? "err" : ""; };
 const store = { get() { try { return localStorage.getItem("vani-worker") || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem("vani-worker", v); } catch {} } };
 $("worker").value = store.get();
 $("worker").onchange = () => store.set($("worker").value.trim());
@@ -1624,7 +1626,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 26.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 26.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 27.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 27.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
