@@ -183,7 +183,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 35.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 36.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1436,12 +1436,35 @@ async function rewrite(id) {
     better = r; show(); say(r.changes.length ? "Copy improved. Untick the box to see your original text." : "The AI found nothing safe to change.");
   } catch (e) { if (id === job) { $("copy").checked = false; say(e.message, true); } }
 }
+// the first draft takes its style from the kind of business, without waiting for the AI
+const TRADES = [ // earlier rows win a tie
+  ["zine", /pasteler|panader|reposter|bakery|pastry|cafeter|\bcafe\b|coffee|restaur|\bbar\b|taberna|meson|gastro|catering|comida|\bfood\b|florist|libreria|bookshop|artesan|craft/g],
+  ["bio", /\bspa\b|wellness|bienestar|yoga|pilates|masaje|massage|belleza|beauty|estetica|peluquer|\bsalon\b|hotel|interior|organic|ecologic/g],
+  ["talk", /viaje|travel|\btour|vacacion|holiday|booking|excursi/g],
+  ["editorial", /arquitect|architect|abogad|lawyer|\blaw\b|consultor|consulting|joyer|jewel|inmobiliari|real estate|\bluxury\b|\blujo\b/g],
+  ["swiss", /museo|museum|gestori|asesor|accountan|contab|seguros|insurance|clinic|dentist|medic|formacion|academia|school|colegio|industrial|fontaner|electricist|reformas|taller/g],
+  ["eco", /\bong\b|\bngo\b|fundacion|charity|voluntari|sostenib|sustainab|medio ambiente/g],
+  ["dark", /software|developer|inteligencia artificial|artificial intelligence|cloud|cyber|fintech|crypto/g],
+  ["glass", /\bapps?\b|saas|plataforma|platform|finanzas|finance|tecnolog/g],
+  ["retro", /videojuego|gaming|arcade|\bretro\b|tatu|tattoo/g],
+  ["collage", /musica|music|\bband\b|banda|streetwear/g],
+  ["kinetic", /festival|agencia|agency|paintball|laser tag|humor amarillo|multiaventura|despedida|\bfiesta|discoteca|fashion|\bmoda\b/g]
+];
+function suitedLook(c) {
+  const main = plain([c.title, c.title, c.site, c.desc].join(" ")), rest = plain(c.nav.map(l => l.label).concat(c.blocks.filter(b => b.type === "h").map(b => b.text)).join(" "));
+  let best = "bento", top = 0;
+  for (const [look, re] of TRADES) {
+    const n = (main.match(re) || []).length * 3 + (rest.match(re) || []).length;
+    if (n > top) { top = n; best = look; }
+  }
+  return best;
+}
 let original = { html: "", url: "" };
 function redesign(html, url, kept) {
   pages = []; $("pages").innerHTML = ""; $("pages").hidden = true; $("site").disabled = false; $("live").textContent = ""; $("rights").checked = false;
   const c = extract(html, url);
   if (!c.blocks.length) throw new Error("No readable content found. Try pasting the HTML instead.");
-  content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; waiting = null; $("ready").hidden = true; theme = kept?.theme || "bento"; aiButton("AI design", false); say(note || "Ready."); const id = ++job;
+  content = c; const note = listNote; listNote = ""; design = kept?.design || null; better = null; waiting = null; $("ready").hidden = true; theme = (kept?.theme !== "bento" || kept.picked) && kept?.theme || suitedLook(c); aiButton("AI design", false); say(note || "Ready."); const id = ++job;
   original = { html, url: url || "" };
   if (url && !kept) remember(url, html);
   viewing = url || ""; syncHist();
@@ -1488,7 +1511,7 @@ for (const [group, looks] of Object.entries(MENU)) {
   $("styles").append(g);
 }
 $("styles").add(new Option("Everything on one page", "minimal"));
-$("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && waiting) return useDesign(waiting); if (k === "ai" && !design) { $("styles").value = theme; return direct(job, true); } theme = k; show(); };
+$("styles").onchange = () => { const k = $("styles").value; if (k === "ai" && waiting) return useDesign(waiting); if (k === "ai" && !design) { $("styles").value = theme; return direct(job, true); } theme = k; const p = past.find(x => x.url === viewing); if (p) p.picked = true; show(); };
 $("again").onclick = () => direct(job, true);
 $("copy").onchange = () => { if (!content) return; if ($("copy").checked && !better) rewrite(job); else show(); };
 /* ---------- preview like Dropz: the whole page at a real width, scaled to fit, and the site's pages can be clicked ---------- */
@@ -1766,7 +1789,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 35.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 35.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 36.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 36.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
