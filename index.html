@@ -211,7 +211,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <input id="pubsT" type="password" autocomplete="off" hidden>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 56.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 57.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -498,10 +498,17 @@ function businessInfo(doc) {
   try { info.phone = decodeURIComponent(info.phone); info.email = decodeURIComponent(info.email); } catch {}
   return info;
 }
+// name and address together find the business profile on Google Maps; the address alone only drops a pin
+function mapQuery(c, address) {
+  const name = clean(String(c.site || "").split(/\s*[|,–—·]\s*|\s+-\s+/)[0]).slice(0, 60);
+  return encodeURIComponent(!name || /^[\w-]+(\.[\w-]+)+$/.test(name) || plain(address).includes(plain(name)) ? address : name + ", " + address);
+}
+// a link on the old site that already points at the business itself
+const isPlace = u => /\/maps\/place\/|maps\.app\.goo\.gl|goo\.gl\/maps|[?&]cid=/i.test(u || "");
 function infoSection(c) {
   const i = c.info; if (!i || !(i.address || i.hours.length || i.mapEmbed || i.mapLink)) return "";
-  const es = !/^en/i.test(c.lang), q = encodeURIComponent(i.address);
-  const link = i.address ? "https://www.google.com/maps/search/?api=1&query=" + q : i.mapLink;
+  const es = !/^en/i.test(c.lang), q = mapQuery(c, i.address);
+  const link = isPlace(i.mapLink) ? i.mapLink : i.address ? "https://www.google.com/maps/search/?api=1&query=" + q : i.mapLink;
   const embed = i.address ? "https://www.google.com/maps?q=" + q + "&output=embed" : i.mapEmbed;
   const item = (label, html) => html ? `<div><h3>${label}</h3>${html}</div>` : "";
   return `<section class="info"><h2>${es ? "Dónde estamos" : "Visit us"}</h2><div class="cols">${
@@ -947,7 +954,7 @@ function essentials(c, design, max = 3) {
   const goal = design?.goal, phone = c.info?.phone || (c.mobile ? "+" + c.mobile : ""), place = c.info?.address;
   const talk = c.whatsapp || contact[0]?.href, to = (href, en, sp) => ({ href, label: es ? sp : en });
   if (goal === "call" && phone) action = to("tel:" + phone.replace(/[^\d+]/g, ""), "Call now", "Llamar ahora");
-  else if (goal === "visit" && place) action = to("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place), "Get directions", "Cómo llegar");
+  else if (goal === "visit" && place) action = to(isPlace(c.info?.mapLink) ? c.info.mapLink : "https://www.google.com/maps/search/?api=1&query=" + mapQuery(c, place), "Get directions", "Cómo llegar");
   else if (goal === "book" && booking) action = to(booking.href, "Book", "Reservar");
   else if (goal === "buy" && buying) action = to(buying.href, "Buy", "Comprar");
   else if (goal === "book" && talk) action = to(talk, "Book", "Reservar");
@@ -2280,7 +2287,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 56.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 56.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 57.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 57.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
