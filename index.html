@@ -101,6 +101,14 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 #cmp figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:0 2px 6px;font-size:.9rem;color:#063b40}#cmp figcaption a{color:#063b40}
 #cmp .pane{flex:1;min-height:0;overflow:hidden;border:1px solid #b9d96a;border-radius:10px;background:#fff}#cmp iframe{border:0;display:block;max-width:none;transform-origin:0 0}
 </style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-C32H6BV2R3"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-C32H6BV2R3');
+</script>
 </head>
 <body>
 <main>
@@ -130,6 +138,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <h3>Privacy and permission</h3>
 <ul><li>Only redesign sites you own or have permission to use.</li>
 <li>The page text goes to Cloudflare Workers AI only when you use AI design or improve the copy.</li>
+<li>Vani uses Google Analytics, which sets cookies, to count visits.</li>
 <li>If Vani cannot read a page, or a .com answers in Spanish, it asks the free r.jina.ai reader, which receives the address you typed.</li></ul>
 </div></div></dialog>
 <p class="sub">Paste any web page. Get the same content in a completely new design.</p>
@@ -183,7 +192,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 37.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 38.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1790,7 +1799,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 37.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 37.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 38.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 38.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -1868,6 +1877,7 @@ const HELP_ES = `<h2 id="helpT">Cómo funciona Vani</h2>
 <h3>Privacidad y permisos</h3>
 <ul><li>Rediseña solo sitios que sean tuyos o que tengas permiso para usar.</li>
 <li>El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos.</li>
+<li>Vani usa Google Analytics, que instala cookies, para contar las visitas.</li>
 <li>Si Vani no puede leer una página, o un .com responde en español, se la pide al lector gratuito r.jina.ai, que recibe la dirección que has escrito.</li></ul>`;
 /* remember the English of every fixed text and attribute once, before anything changes */
 const FIXED = [];
