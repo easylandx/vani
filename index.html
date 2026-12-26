@@ -192,7 +192,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 46.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 47.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1660,7 +1660,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
 })();
 /* ---------- history: every address entered, kept in this browser ---------- */
-const HKEY = "vani-history", HMAX = 100;
+const HKEY = "vani-history", HMAX = 500;
 let past = [], viewing = "", pick = 0, listNote = "";
 /* the list is kept twice, each copy stamped with its time, so that the newer one wins if a save ever fails */
 let stamp = 0;
@@ -1742,7 +1742,7 @@ async function openPast(n) {
       viewing = r.url;
     }
     remember(r.url, r.html); redesign(r.html, r.url, kept);
-  } catch (e) { if (mine === pick) say(e.message, true); }
+  } catch (e) { if (mine === pick) { say((listNote ? L(listNote) + " " : "") + L(e.message), true); listNote = ""; } }
 }
 /* any text in, web addresses out: emails and file names are left aside */
 function findSites(text) {
@@ -1755,17 +1755,40 @@ function findSites(text) {
   }
   return [...sites];
 }
-$("addList").onclick = () => {
+const knownSite = k => past.find(p => shortUrl(p.url).toLowerCase() === k);
+// saves every address of a list at once; old ones are only dropped if the person agrees
+function keepSites(sites) {
+  const fresh = sites.filter(([k]) => !knownSite(k));
+  if (!fresh.length) return { added: [], out: 0 };
+  let room = HMAX - past.length;
+  const over = Math.min(fresh.length, HMAX) - room;
+  if (over > 0 && confirm(lang === "es" ? `El historial admite ${HMAX} webs. ¿Borrar las ${over} más antiguas para guardar las nuevas?` : `The history holds ${HMAX} websites. Delete the ${over} oldest to save the new ones?`)) {
+    past.splice(0, over).forEach(p => pageStore("readwrite", s => s.delete(p.url))); room += over;
+  }
+  const added = fresh.slice(0, Math.max(0, room));
+  for (const [, url] of added) past.push({ url });
+  savePast(); syncHist();
+  return { added, out: fresh.length - added.length };
+}
+const listSummary = r => `${r.added.length} websites added. Press → for the next one.` + (r.out ? ` ${r.out} left out: the history holds ${HMAX}.` : "");
+// pasted or typed addresses are saved without pressing the button
+let justKept = ""; // what was saved since the button was last used
+function autoKeep() {
+  const r = keepSites(findSites($("list").value));
+  if (r.added.length || r.out) { justKept = listSummary(r); say(justKept); openList(true); }
+}
+$("list").onpaste = () => setTimeout(autoKeep);
+$("list").onchange = autoKeep;
+$("addList").onclick = e => {
+  e.stopPropagation(); /* so the list stays open */
   const sites = findSites($("list").value);
   if (!sites.length) return say("No web addresses found in that text.", true);
-  const known = k => past.find(p => shortUrl(p.url).toLowerCase() === k);
-  const fresh = sites.filter(([k]) => !known(k)), added = fresh.slice(0, HMAX);
-  const first = added.length ? added[0][1] : known(sites[0][0]).url;
-  for (const [, url] of added) past.push({ url });
-  while (past.length > HMAX) pageStore("readwrite", s => s.delete(past.shift().url));
-  savePast(); $("list").value = ""; $("listBox").open = false;
-  openPast(past.findIndex(p => p.url === first));
-  listNote = `${added.length} websites added. Press → for the next one.` + (fresh.length > added.length ? ` ${fresh.length - added.length} left out: the history holds ${HMAX}.` : "");
+  const r = keepSites(sites), first = knownSite(sites[0][0]);
+  $("list").value = ""; $("listBox").open = false;
+  if (first) openPast(past.indexOf(first));
+  listNote = r.added.length || r.out ? listSummary(r) : justKept; justKept = ""; /* often saved already, on paste */
+  if (listNote) say(listNote);
+  openList(true);
 };
 function removePast(n) {
   const [gone] = past.splice(n, 1); if (!gone) return;
@@ -1857,7 +1880,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 46.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 46.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 47.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 47.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
