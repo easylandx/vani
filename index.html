@@ -183,7 +183,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 36.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 37.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1003,6 +1003,7 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 :focus-visible{outline:3px solid var(--ac);outline-offset:3px}.go{min-height:48px}${VISIT_CSS}.end .go{margin-right:12px}footer a{padding-block:10px;display:inline-block}
 .top{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 ${look.css(loud)}
+h1,h2{overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
 ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;aspect-ratio:auto!important}${one ? "" : "main .big,main .tile img{width:auto;max-width:100%;height:auto;max-height:min(70vh,560px);margin-inline:auto}"}.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}.pics a{display:block}main .pics img{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/3!important;object-fit:cover!important;margin:0}@media(min-width:700px){.pics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1100px){.pics{grid-template-columns:repeat(4,minmax(0,1fr))}}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
@@ -1789,7 +1790,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 36.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 36.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 37.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 37.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
