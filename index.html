@@ -1104,7 +1104,7 @@ footer{padding-block:32px 110px;border-top:1px solid var(--line);font-size:.85re
 ${look.css(loud)}
 .hero{container-type:inline-size;width:100%}h1,h2{overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual!important}.tile>div{container-type:inline-size;width:100%}.tile h2{font-size:min(clamp(1.6rem,3.4vw,2.5rem),9.5cqi)!important}@media(max-width:600px){h1{font-size:min(3rem,10vw)!important}.tile{grid-column:1/-1!important}}
 ${SOC_CSS}.wa svg{width:22px;height:22px}main img{object-fit:contain!important;aspect-ratio:auto!important}${one ? "" : "main .big,main .tile img{width:auto;max-width:100%;height:auto;max-height:min(70vh,560px);margin-inline:auto}"}.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}.pics a{display:block}.pics{grid-auto-flow:dense}main .pics a.wide{grid-column:1/-1}main .pics img{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/3!important;object-fit:cover!important;margin:0}@media(min-width:700px){.pics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1100px){.pics{grid-template-columns:repeat(4,minmax(0,1fr))}}main .pics a.wide img{aspect-ratio:auto!important;object-fit:contain!important}.tile .go{margin-top:20px;align-self:flex-start}.go.small{margin:0;min-height:44px;padding:8px 20px;font-size:.95rem}.go.float{display:none;position:fixed;z-index:21;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));justify-content:center;margin:0;box-shadow:0 8px 24px #0004}
-@media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}}</style></head><body>
+@media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}.top{position:static!important}.top nav{flex-wrap:nowrap!important;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap;scrollbar-width:none}.top nav a{flex:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
 <main>
 <section class="hero">${one ? "<div>" : ""}<h1${fitWords(title)}>${esc(title)}</h1>${lead ? `<p>${esc(lead)}</p>` : ""}${ask || go}${e.stats.length ? `<div class="stats">${e.stats.map(t => `<b>${esc(t)}</b>`).join("")}</div>` : ""}${one ? "</div>" : ""}${hero ? `<img class="big" src="${esc(hero.src)}" alt="${esc(hero.alt)}" fetchpriority="high">` : ""}</section>
@@ -1198,6 +1198,11 @@ function pageHtml(p) {
   return render(p.content, theme, d);
 }
 // for the download: links between redesigned pages point at the new files
+function menuName(title, site) {
+  const parts = String(title).split(/\s+[|\-–—·]\s+|\s*\|\s*/).filter(Boolean), s = plain(site);
+  const own = parts.find(x => !s.includes(plain(x)) && !plain(x).includes(s));
+  return shortHead(own || parts[0] || title, 30);
+}
 function localise(html, page, list) {
   const map = new Map(); list.forEach(p => p.keys.forEach(k => map.set(k, p.file)));
   const doc = new DOMParser().parseFromString(html.replaceAll('href="about:srcdoc#', 'href="#'), "text/html");
@@ -1213,13 +1218,17 @@ function localise(html, page, list) {
   const nav = doc.querySelector(".top nav");
   if (list.length > 1) list.forEach(p => {
     if (p === page || linked.has(p.file)) return;
-    const a = doc.createElement("a"); a.href = p.file; a.textContent = p === list[0] ? "Home" : p.content.title.slice(0, 30); nav.append(a);
+    const es = /^es/i.test(list[0].content.lang), name = p === list[0] ? (es ? "Inicio" : "Home") : menuName(p.content.title, list[0].content.site);
+    // a menu entry with that name already exists: it now opens this page, instead of a second one
+    const same = [...nav.querySelectorAll("a")].find(a => plain(a.textContent.trim()) === plain(name) && !list.some(x => x.file === a.getAttribute("href")));
+    if (same) { same.setAttribute("href", p.file); same.removeAttribute("target"); return; }
+    const a = doc.createElement("a"); a.href = p.file; a.textContent = name; nav.append(a);
   });
   return "<!doctype html>\n" + doc.documentElement.outerHTML;
 }
 function pageList() {
   $("pages").hidden = pages.length < 2;
-  $("pages").innerHTML = pages.map((p, i) => `<option value="${i}">${i ? esc(p.content.title.slice(0, 60)) : L("Home")}</option>`).join("");
+  $("pages").innerHTML = pages.map((p, i) => `<option value="${i}">${i ? esc(menuName(p.content.title, pages[0].content.site)) : L("Home")}</option>`).join("");
 }
 async function wholeSite(id) {
   const home = pages[0], seen = new Set(home.keys), queue = [], used = new Set(), failed = [];
