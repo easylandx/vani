@@ -101,6 +101,10 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 #cmp{display:flex;gap:8px;height:100%}#cmp[hidden]{display:none}#cmp figure{flex:1;min-width:0;margin:0;display:flex;flex-direction:column}
 #cmp figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:0 2px 6px;font-size:.9rem;color:#063b40}#cmp figcaption a{color:#063b40}
 #cmp .pane{flex:1;min-height:0;overflow:hidden;border:1px solid #b9d96a;border-radius:10px;background:#fff}#cmp iframe{border:0;display:block;max-width:none;transform-origin:0 0}
+#pubs{margin-top:28px}#pubs h2{margin:0 0 8px;font-size:1.15rem}#pubsL{list-style:none;margin:0;padding:0}
+#pubsL li{position:relative;background:#fff;border:1px solid #b9d96a;border-radius:14px;padding:10px 46px 10px 14px;margin-bottom:8px;overflow-wrap:anywhere}
+#pubsL p{margin:2px 0;font-size:.9rem}#pubsL a{color:#063b40}#pubsL small{color:#2f5a55}
+#pubsL button{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;color:#b3261e}
 </style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-C32H6BV2R3"></script>
@@ -201,7 +205,8 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 <figure><figcaption><b>After</b></figcaption><div class="pane"><iframe id="pvNew" sandbox="allow-scripts" title="After"></iframe></div></figure>
 </div><div id="pvbox"><iframe id="pv" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" title="Redesigned website preview"></iframe></div></div>
 </section>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 52.</p>
+<section id="pubs" hidden><h2 id="pubsH">Published websites</h2><ul id="pubsL"></ul></section>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 54.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1407,7 +1412,97 @@ function getImage(url) {
   })().catch(() => null).then(x => { if (!x) imageCache.delete(url); return x; }));
   return imageCache.get(url);
 }
-async function buildSite(proposal) {
+/* every new site gets its own app files and share image */
+const canvasBytes = cv => new Promise((ok, no) => cv.toBlob(b => b ? b.arrayBuffer().then(a => ok(new Uint8Array(a))) : no(new Error("Could not draw the icons.")), "image/png"));
+function sheet(w, h, fill) {
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const x = cv.getContext("2d"); x.fillStyle = fill; x.fillRect(0, 0, w, h);
+  return [cv, x];
+}
+// black or white, whichever reads better on a colour
+function inkOn(colour) {
+  const [, x] = sheet(1, 1, colour), [r, g, b] = x.getImageData(0, 0, 1, 1).data;
+  return r * .299 + g * .587 + b * .114 > 150 ? "#111111" : "#ffffff";
+}
+function wrap(x, text, max, lines) {
+  const out = [""];
+  for (const word of text.split(/\s+/)) {
+    const next = (out.at(-1) + " " + word).trim();
+    if (!out.at(-1) || x.measureText(next).width <= max) out[out.length - 1] = next; else out.push(word);
+  }
+  if (out.length > lines) { out.length = lines; out[lines - 1] += "…"; }
+  return out;
+}
+async function appIcon(size, letter, colour, safe) {
+  const [cv, x] = sheet(size, size, colour);
+  x.fillStyle = inkOn(colour); x.textAlign = "center"; x.font = `800 ${size * (safe ? .46 : .62)}px system-ui,sans-serif`;
+  const m = x.measureText(letter);
+  x.fillText(letter, size / 2, (size + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  return canvasBytes(cv);
+}
+async function shareImage({ title, name, note, bg, fg, ac, photo }) {
+  const [cv, x] = sheet(1200, 630, bg);
+  let pic = null;
+  try { if (photo) pic = await createImageBitmap(new Blob([photo])); } catch {}
+  if (pic) { // the picture fills the right half, cropped from its centre
+    const k = Math.max(540 / pic.width, 630 / pic.height), w = 540 / k, h = 630 / k;
+    x.drawImage(pic, (pic.width - w) / 2, (pic.height - h) / 2, w, h, 660, 0, 540, 630);
+  }
+  const max = pic ? 540 : 1040;
+  x.fillStyle = ac; x.fillRect(70, 80, 110, 12);
+  x.fillStyle = fg; x.font = "800 68px system-ui,sans-serif";
+  wrap(x, title, max, 4).forEach((line, i) => x.fillText(line, 70, 190 + i * 80, max));
+  x.font = "600 32px system-ui,sans-serif"; x.fillText(name, 70, note ? 525 : 565, max);
+  if (note) { x.font = "400 26px system-ui,sans-serif"; x.fillText(note, 70, 570, max); }
+  return canvasBytes(cv);
+}
+async function addAppFiles(docs, files, base, proposal) {
+  const home = (docs.find(d => d.file === "index.html") || docs[0]).doc, css = [...home.querySelectorAll("style")].map(e => e.textContent).join("");
+  const colour = (name, other) => new RegExp("--" + name + ":\\s*([^;}]+)").exec(css)?.[1].trim() || other;
+  const bg = colour("bg", "#ffffff"), fg = colour("fg", "#111111"), ac = colour("ac", "#063b40");
+  const es = /^es/i.test(content.lang), name = short(content.site.split(",")[0], 45), mark = es ? "Propuesta de diseño" : "Design proposal";
+  const letter = (/[\p{L}\p{N}]/u.exec(name)?.[0] || "W").toUpperCase();
+  const src = home.querySelector("img.big, main img")?.getAttribute("src"), photo = files.find(f => f[0] === src)?.[1];
+  const text = v => new TextEncoder().encode(v);
+  files.push(
+    ["icon-192.png", await appIcon(192, letter, ac)], ["icon-512.png", await appIcon(512, letter, ac)],
+    ["icon-maskable-512.png", await appIcon(512, letter, ac, true)], ["apple-touch-icon.png", await appIcon(180, letter, ac)],
+    ["og.png", await shareImage({ title: home.querySelector("h1")?.textContent.trim() || name, name, note: proposal ? mark + " · EasyLandx" : "", bg, fg, ac, photo })],
+    ["manifest.webmanifest", text(JSON.stringify({ name: proposal ? `${name} (${mark})` : name, short_name: short(name, 12), lang: content.lang, start_url: "./", scope: "./", display: "standalone",
+      background_color: bg, theme_color: bg, icons: [{ src: "icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+        { src: "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }))],
+    ["sw.js", text(`// network first, so changes show at once; the saved copy is only for offline
+const PREFIX = ${JSON.stringify((slugify(name) || "site") + "-")}, CACHE = PREFIX + "${Date.now()}";
+const FILES = ${JSON.stringify(["./", ...files.map(f => f[0]).concat(docs.map(d => d.file)), "manifest.webmanifest", "icon-192.png", "icon-512.png"])};
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => c.add(f))))); self.skipWaiting(); });
+self.addEventListener("activate", e => e.waitUntil(caches.keys()
+  .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+  .then(() => self.clients.claim())));
+self.addEventListener("fetch", e => {
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => {
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return r;
+  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+});
+`)]
+  );
+  for (const { file, doc } of docs) {
+    const add = (tag, attrs) => { const e = doc.createElement(tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); doc.head.append(e); };
+    doc.querySelectorAll('link[rel=manifest],link[rel~=icon],link[rel=apple-touch-icon],meta[name=theme-color],meta[property^="og:"],meta[name^="twitter:"]').forEach(e => e.remove());
+    add("link", { rel: "manifest", href: "manifest.webmanifest" });
+    add("link", { rel: "icon", type: "image/png", href: "icon-192.png" });
+    add("link", { rel: "apple-touch-icon", href: "apple-touch-icon.png" });
+    add("meta", { name: "theme-color", content: bg });
+    const og = { type: "website", title: doc.title || name, description: doc.querySelector('meta[name=description]')?.content || "", image: base + "og.png", "image:width": "1200", "image:height": "630" };
+    if (base) og.url = base + (file === "index.html" ? "" : file);
+    Object.entries(og).forEach(([k, v]) => v && add("meta", { property: "og:" + k, content: v }));
+    add("meta", { name: "twitter:card", content: "summary_large_image" });
+    const run = doc.createElement("script"); run.textContent = 'if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})'; doc.body.append(run);
+  }
+}
+// base is the address the site will have; share images only work with a full one
+async function buildSite(proposal, base = "") {
   const list = pages.length ? pages : [{ content, file: "index.html", keys: [] }];
   const docs = list.map(p => ({ file: p.file, doc: new DOMParser().parseFromString(localise(pageHtml(p), p, list), "text/html") }));
   if (proposal) docs.forEach(x => markProposal(x.doc, content.lang, content.site));
@@ -1428,6 +1523,10 @@ async function buildSite(proposal) {
   for (const { file, doc } of docs) {
     doc.querySelectorAll("img").forEach(i => { const n = local.get(i.getAttribute("src")); if (n) i.setAttribute("src", n); });
     doc.querySelectorAll(".pics a").forEach(a => { const n = local.get(a.getAttribute("href")); if (n) a.setAttribute("href", n); });
+  }
+  say("Making the app files…");
+  await addAppFiles(docs, files, base, proposal);
+  for (const { file, doc } of docs) {
     files.push([file, new TextEncoder().encode("<!doctype html>\n" + doc.documentElement.outerHTML)]);
   }
   return { files, images: urls.length, saved: local.size };
@@ -1447,7 +1546,7 @@ const download = () => working(async () => {
     blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" }); name = (slugify(content.site.split(",")[0]) || "website") + ".zip"; // named after the business
   } else blob = new Blob([built.files[0][1]], { type: "text/html" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  say("Downloaded." + imageNote(built));
+  say("Downloaded." + imageNote(built) + " Upload all the files together. For the share image to show, publish from Vani, or put the full web address before og.png.");
 });
 
 /* ---------- publish to Surge, through the Dropz Worker ---------- */
@@ -1475,7 +1574,8 @@ async function toSurge(slug, token, proposal) {
   if (!token) throw new Error("Add your Surge token, or get a free one below.");
   if (!window.pako) throw new Error("The publishing tool did not load. Check your connection and reload.");
   saved("dz_surge", token);
-  const built = await buildSite(proposal);
+  const from = original.url || content.base || "", name = short(content.site.split(",")[0], 45); // read now: another page may be opened while this one publishes
+  const built = await buildSite(proposal, `https://${slug}.surge.sh/`);
   say("Publishing…");
   const fd = new FormData();
   fd.set("slug", slug); fd.set("token", token); fd.set("fileCount", built.files.length); fd.set("projectSize", built.files.reduce((n, f) => n + f[1].length, 0));
@@ -1486,8 +1586,27 @@ async function toSurge(slug, token, proposal) {
   const err = events.find(e => e.type === "error");
   if (err || !events.some(e => e.type === "info")) throw new Error(err?.error?.message || err?.message || "Surge did not confirm the publish.");
   const url = `https://${slug}.surge.sh`;
+  notePub(url, from, name, proposal);
   return { url, built };
 }
+/* what has been published, next to the site it came from; kept in this browser */
+const pubList = () => { try { const v = JSON.parse(saved("vani-pubs") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+function showPubs() {
+  const list = pubList(), es = lang === "es", link = u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?|\/$/g, ""))}</a>`;
+  $("pubs").hidden = !list.length;
+  $("pubsH").textContent = (es ? "Webs publicadas" : "Published websites") + ` (${list.length})`;
+  $("pubsL").innerHTML = list.map((x, i) => `<li><b>${esc(x.name)}</b> <small>${x.preview ? (es ? "Vista previa" : "Preview") + " · " : ""}${new Date(x.at).toLocaleDateString(es ? "es-ES" : "en-GB")}</small>
+<p>${es ? "Nueva:" : "New:"} ${link(x.url)}</p><p>${es ? "Original:" : "Original:"} ${/^https?:/i.test(x.from) ? link(x.from) : es ? "HTML pegado" : "pasted HTML"}</p>
+<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button></li>`).join("");
+}
+function notePub(url, from, name, preview) {
+  saved("vani-pubs", JSON.stringify([{ url, from, name, preview: !!preview, at: Date.now() }, ...pubList().filter(x => x.url !== url)].slice(0, 200)));
+  showPubs();
+}
+$("pubsL").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  saved("vani-pubs", JSON.stringify(pubList().filter((_, i) => i !== +b.dataset.i))); showPubs();
+};
 const publish = () => working(async () => {
   const slug = slugify($("slug").value);
   $("slug").value = slug; $("live").textContent = "";
@@ -2111,7 +2230,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 52.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 52.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 54.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 54.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
@@ -2144,7 +2263,7 @@ const ES_MSG = [
   [/No other pages are linked from this one\./, "Esta página no enlaza a otras."], [/Reading page (\d+)…/, "Leyendo la página $1…"], [/Reading that page…/, "Leyendo esa página…"], [/Reading the page…/, "Leyendo la página…"],
   [/(\d+) pages redesigned\./, "$1 páginas rediseñadas."], [/Stopped at (\d+) pages; more are linked\./, "Se paró en $1 páginas; hay más enlazadas."], [/Could not read (\d+)\./, "No se pudieron leer $1."],
   [/Page added\./, "Página añadida."], [/Could not read that page\./, "No se pudo leer esa página."],
-  [/Saving images… (\d+)/, "Guardando imágenes… $1"], [/(\d+) of (\d+) images could not be saved and still load from the old site\./, "$1 de $2 imágenes no se pudieron guardar y siguen cargando desde el sitio antiguo."], [/All (\d+) images are included\./, "Las $1 imágenes están incluidas."],
+  [/Making the app files…/, "Creando los archivos de la app…"], [/Upload all the files together\. For the share image to show, publish from Vani, or put the full web address before og\.png\./, "Sube todos los archivos juntos. Para que se vea la imagen al compartir, publica desde Vani o pon la dirección web completa delante de og.png."], [/Saving images… (\d+)/, "Guardando imágenes… $1"], [/(\d+) of (\d+) images could not be saved and still load from the old site\./, "$1 de $2 imágenes no se pudieron guardar y siguen cargando desde el sitio antiguo."], [/All (\d+) images are included\./, "Las $1 imágenes están incluidas."],
   [/Downloaded\./, "Descargado."], [/The ZIP tool did not load\./, "No se cargó la herramienta ZIP."], [/The publishing tool did not load\./, "No se cargó la herramienta de publicación."], [/Check your connection and reload\./, "Revisa tu conexión y recarga."],
   [/Could not reach the publishing server\./, "No se pudo conectar con el servidor de publicación."], [/Tick the box to confirm you may publish this content\./, "Marca la casilla para confirmar que puedes publicar este contenido."],
   [/Choose a page name of at least 3 characters\./, "Elige un nombre de al menos 3 caracteres."], [/Add your Surge token, or get a free one below\./, "Añade tu token de Surge o consigue uno gratis abajo."],
@@ -2224,6 +2343,7 @@ function applyLang(l) {
   document.title = l === "es" ? "Vani: pega una URL, consigue una web nueva" : "Vani: paste a URL, get a new website";
   shareLink();
   syncHist();
+  showPubs();
   $("status").textContent = L(said);
   const ai = $("styles").querySelector('[value="ai"]'); ai.textContent = L(aiLabel);
   const home = $("pages").options[0]; if (home) home.text = L("Home");
