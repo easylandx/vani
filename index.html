@@ -1619,7 +1619,34 @@ async function toSurge(slug, token, proposal) {
   return { url, built };
 }
 /* what has been published, next to the site it came from; kept in this browser */
-const pubList = () => { try { const v = JSON.parse(saved("vani-pubs") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+// kept twice: localStorage is small and shared by every app on this address, so IndexedDB holds a second copy
+const readPubs = () => { try { const v = JSON.parse(saved("vani-pubs") || "[]"); return Array.isArray(v) ? { at: +saved("vani-pubs-at") || 0, list: v } : { at: 0, list: [] }; } catch { return { at: 0, list: [] }; } };
+let { at: pubsAt, list: pubs } = readPubs();
+const pubList = () => pubs;
+const pubDB = (mode, work) => new Promise((ok, no) => {
+  const open = indexedDB.open("vani", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("kv");
+  open.onerror = () => no(open.error);
+  open.onsuccess = () => {
+    const db = open.result, tx = db.transaction("kv", mode), req = work(tx.objectStore("kv"));
+    tx.oncomplete = () => { db.close(); ok(req.result); };
+    tx.onabort = tx.onerror = () => { db.close(); no(tx.error); };
+  };
+});
+const putDB = () => pubDB("readwrite", st => st.put({ at: pubsAt, list: pubs }, "pubs"));
+async function savePubs(list) {
+  pubs = list; pubsAt = Date.now(); showPubs();
+  let ok = true;
+  try { localStorage.setItem("vani-pubs", JSON.stringify(pubs)); localStorage.setItem("vani-pubs-at", pubsAt); } catch { ok = false; }
+  try { await putDB(); ok = true; } catch {}
+  if (!ok) say("This browser did not let Vani save the list of published websites. Copy your link now.", true);
+}
+// on start: take whichever copy is newer
+pubDB("readonly", st => st.get("pubs")).then(v => {
+  if (v && Array.isArray(v.list) && v.at > pubsAt) { pubsAt = v.at; pubs = v.list; showPubs(); }
+  else if (pubs.length) return putDB();
+}).catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
 function showPubs() {
   const list = pubList(), es = lang === "es", link = u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?|\/$/g, ""))}</a>`;
   $("pubsNote").textContent = es ? "Las webs publicadas desde este dispositivo." : "The sites published from this device.";
@@ -1629,12 +1656,11 @@ function showPubs() {
 <button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button></li>`).join("") || `<li>${es ? "Todavía no hay ninguna." : "None yet."}</li>`;
 }
 function notePub(url, from, name, preview) {
-  saved("vani-pubs", JSON.stringify([{ url, from, name, preview: !!preview, at: Date.now() }, ...pubList().filter(x => x.url !== url)].slice(0, 200)));
-  showPubs();
+  savePubs([{ url, from, name, preview: !!preview, at: Date.now() }, ...pubList().filter(x => x.url !== url)].slice(0, 200));
 }
 $("pubsL").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  saved("vani-pubs", JSON.stringify(pubList().filter((_, i) => i !== +b.dataset.i))); showPubs();
+  savePubs(pubList().filter((_, i) => i !== +b.dataset.i));
 };
 let justPublished = null;
 const publish = () => working(async () => {
