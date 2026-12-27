@@ -224,7 +224,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 58.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 60.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -358,6 +358,33 @@ function safeUrl(raw, base) {
     const u = new URL(raw, base || undefined);
     return ["http:", "https:", "mailto:", "tel:"].includes(u.protocol) || /^data:image\//i.test(u.href) ? u.href : "";
   } catch { return ""; }
+}
+
+/* ---------- legal and privacy pages are left out of every proposal ---------- */
+// whole address segments only, so a shop's "/cookies" or a lawyer's "/proteccion-de-datos" stays
+const LEGAL_PATH = /^(aviso-?legal(es)?|nota-legal|legal(-notice|-advice)?|(politica|declaracion)-?(de-)?(privacidad|cookies|proteccion-de-datos)(-[a-z-]+)?|privacidad|privacy(-policy|-notice|-statement)?|cookies?-policy|(terminos|condiciones)(-[a-z-]+)?|terms(-[a-z-]+)?|rgpd|gdpr|lssi(-ce)?)(-\d+)?$/;
+const LEGAL_LABEL = /aviso legal|nota legal|legal notice|pol[ií]tica (de )?(privacidad|cookies|protecci[oó]n de datos)|(configuraci[oó]n|ajustes|preferencias) de (las )?cookies|cookies? (policy|settings|preferences)|privacy (policy|notice|statement)|t[eé]rminos (y|de) |condiciones (generales|legales|de (uso|venta|compra|contrataci[oó]n))|terms (and|&|of) |^\W*(privacidad|privacy|legal|terms|rgpd|gdpr)\W*$/i;
+const CONSENT = /(utiliza(mos)?|usa(mos)?) cookies|cookies propias|we use cookies|(site|website) uses cookies|acepto (la |el |las |los )?(pol[ií]tica|aviso legal|condiciones|t[eé]rminos)|i (have read and )?(accept|agree)\b.{0,30}(privacy|terms)/i;
+function legalUrl(href) {
+  try {
+    const last = decodeURIComponent(new URL(href).pathname).replace(/\/+$/, "").split("/").pop().replace(/\.(html?|php|aspx?)$/i, "");
+    return LEGAL_PATH.test(last.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[_ ]+/g, "-"));
+  } catch { return false; }
+}
+const legalName = t => !!t && words(t) < 10 && LEGAL_LABEL.test(t);
+const legalLink = l => legalName(l.label) || legalUrl(l.href);
+// a legal address opens the home page of the same site instead
+const notLegal = url => legalUrl(url) ? new URL("/", url).href : url;
+function dropLegal(blocks) {
+  let under = 0; // level of the legal heading whose section is being skipped
+  return blocks.filter(b => {
+    if (b.type === "h") {
+      if (under && b.level > under) return false;
+      under = legalName(b.text) ? b.level || 3 : 0;
+      return !under;
+    }
+    return !under && !(b.type === "link" && legalLink(b)) && !CONSENT.test(b.text || "");
+  }).map(b => b.links ? { ...b, links: b.links.filter(l => !legalLink(l)) } : b);
 }
 
 /* ---------- 1. read every piece of content, in page order ---------- */
@@ -692,9 +719,11 @@ function extract(html, pageUrl) {
   // bare "Instagram" style buttons move to the footer row, so they are not listed twice
   const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
   const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
-  const keep = blocks.filter(b => !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
-  return { info, social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: clean(meta("description") || meta("og:description") || ""), lang: doc.documentElement.lang || "en",
-    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l)), hero, color, base };
+  const legal = [...new Map(blocks.flatMap(b => b.type === "link" ? [b] : b.links || []).concat(nav, foot)
+    .filter(l => /^https?:/i.test(l.href || "") && legalLink(l) && words(l.label) < 10).map(l => [l.href, { href: l.href, label: l.label }])).values()].slice(0, 4);
+  const keep = dropLegal(blocks).filter(b => !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
+  return { legal, info, social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: [meta("description"), meta("og:description")].map(clean).find(t => t && !CONSENT.test(t)) || "", lang: doc.documentElement.lang || "en",
+    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l) && !CONSENT.test(l.label)), hero, color, base };
 }
 
 /* ---------- 2. restructure into sections ---------- */
@@ -988,7 +1017,6 @@ function essentials(c, design, max = 3) {
   const links = c.blocks.flatMap(b => b.type === "link" ? [b] : b.links || []).concat(c.nav, c.foot).filter(l => l.href);
   const contact = [...new Map(links.filter(l => /^(mailto|tel):/i.test(l.href)).map(l => [l.href, { href: l.href, label: l.href.replace(/^(mailto|tel):/i, "").split("?")[0] }])).values()].slice(0, 2);
   if (c.mobile && !contact.some(l => l.href.replace(/\D/g, "").endsWith(c.mobile.slice(2)))) contact.unshift({ href: "tel:+" + c.mobile, label: "+" + c.mobile });
-  const legal = [...new Map(links.filter(l => LEGAL.test(l.label) && words(l.label) < 6).map(l => [l.href, l])).values()].slice(0, 4);
   const BOOK = /reserv|\bbook(ing)?\b|\bcita\b|appointment/i, BUY = /compra|tienda|\bshop\b|\bbuy\b|\border\b|pedido|carrito|\bcart\b/i;
   const path = h => { try { return new URL(h).pathname; } catch { return ""; } };
   const find = re => links.find(l => /^https?:/i.test(l.href) && !network(l.href) && !WHATSAPP.test(l.href) && !LEGAL.test(l.label) && words(l.label) < 6 && re.test(l.label + " " + path(l.href)));
@@ -1018,7 +1046,7 @@ function essentials(c, design, max = 3) {
   // a clear button ("Reservar", "Comprar") is never reworded by the AI
   if (action && design?.action && !/reserv|compr|pedir|\bbook|\bbuy|\border|\bcita\b|presupuesto|contact|llam|whatsapp|\bcall|llegar|directions|consultar|ask us/i.test(action.label)) action = { href: action.href, label: design.action };
   // a product's own photo is not repeated as the page banner
-  return { s, hero: offers.some(o => o.pic && o.pic.src === hero?.src) ? null : hero, offers, stats, said, contact, legal, action };
+  return { s, hero: offers.some(o => o.pic && o.pic.src === hero?.src) ? null : hero, offers, stats, said, contact, action };
 }
 const svgUrl = body => `url("data:image/svg+xml,${encodeURIComponent(body)}")`;
 const GRAIN = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/></filter><rect width="160" height="160" filter="url(#n)" opacity=".5"/></svg>');
@@ -1311,7 +1339,7 @@ ${e.said ? `<blockquote>${esc(short(e.said.text, one ? 150 : 220))}</blockquote>
 ${infoUp ? "" : infoSection(c)}
 ${go || socials(c) ? `<section class="end"><h2>${esc(short(c.site, 70))}</h2>${go}${socials(c)}</section>` : ""}
 </main>
-<footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(e.legal).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
+<footer>${origin(c) ? back(origin(c), esc(domain(c))) : ""}${e.contact.concat(c.legal || []).map(l => `<a href="${esc(l.href)}"${legalLink(l) ? " data-legal" : ""} target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</footer>
 ${c.whatsapp ? `<a class="wa" href="${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICONS.WhatsApp[1]}"/></svg>WhatsApp</a>` : ""}${look.ambient ? `<script>const d=document.documentElement,h=new Date().getHours();d.dataset.t=h<6||h>=21?"night":h<11?"morning":h<18?"day":"evening";navigator.getBattery&&navigator.getBattery().then(b=>{if(!b.charging&&b.level<=.15)d.dataset.low=1})<\/script>` : ""}
 <p style="margin:0;padding:18px 20px calc(${c.whatsapp ? 96 : 24}px + env(safe-area-inset-bottom,0px));text-align:center;font-size:.85rem">Web designed by <a href="https://easylandx.github.io/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">EasyLandx</a></p>
 ${FIT_JS}
@@ -1379,7 +1407,7 @@ function pageKey(href) {
 const host = href => pageKey(href).split(/[/?]/)[0];
 const linksOf = c => c.nav.concat(c.blocks.flatMap(b => b.type === "link" ? [b] : b.links || []), c.foot);
 function internal(c) {
-  return linksOf(c).map(l => l.href).filter(h => h && host(h) === host(siteUrl)
+  return linksOf(c).filter(l => !legalLink(l)).map(l => l.href).filter(h => h && host(h) === host(siteUrl)
     && !/\.(pdf|jpe?g|png|gif|webp|svg|zip|mp4|mp3|docx?|xlsx?|xml|json)$/i.test(new URL(h).pathname)
     && !/(login|logout|signin|signup|register|cart|checkout|account|wp-admin)/i.test(h)).map(h => h.split("#")[0]);
 }
@@ -2016,7 +2044,7 @@ $("f").onsubmit = e => {
   let v = $("url").value.trim();
   if (v && !/^https?:\/\//i.test(v)) v = "https://" + v;
   try { if (!new URL(v).hostname.includes(".")) throw 0; } catch { return say("Type a website address, like example.com", true); }
-  run(async live => { say("Reading the page…"); const p = await read(v, live); if (live()) redesign(p.html, p.url); });
+  run(async live => { say("Reading the page…"); v = notLegal(v); $("url").value = v; const p = await read(v, live); if (live()) redesign(p.html, p.url); });
 };
 $("goRaw").onclick = () => run(async () => {
   if (!$("raw").value.trim()) return say("Paste some HTML first.", true);
@@ -2073,7 +2101,7 @@ const siteHost = () => { try { return new URL(siteUrl || pages[0].content.base).
 // runs inside the sandboxed preview only, never in the download
 const NAV = (whole) => `<script>(${(site, whole) => {
   addEventListener("click", e => {
-    const a = e.target.closest("a[href]"); if (!a) return;
+    const a = e.target.closest("a[href]"); if (!a || a.hasAttribute("data-legal")) return;
     const h = a.getAttribute("href"); let own = /^[^:\/?#]+\.html(#|$)/.test(h);
     try { const u = new URL(h); own = !!site && /^https?:$/.test(u.protocol) && u.hostname === site && !/\.(jpe?g|png|gif|webp|svg|pdf|zip)$/i.test(u.pathname); } catch {}
     if (own) { e.preventDefault(); parent.postMessage({ vgo: h }, "*"); }
@@ -2090,6 +2118,7 @@ const linked = () => { const p = pages[+$("pages").value || 0]; return noMap(pag
 // a clicked link: show that page, redesigning it first if needed
 async function go(href) {
   let i = pages.findIndex(p => p.file === href.split("#")[0] || p.keys.includes(pageKey(href)));
+  if (i < 0 && legalUrl(href)) return say("Legal and privacy pages are not included.");
   if (i < 0) {
     say("Reading that page…");
     try {
@@ -2199,6 +2228,7 @@ function syncHist() {
 const openList = open => { $("hist").hidden = !open; $("histB").setAttribute("aria-expanded", open); if (open) syncHist(); };
 async function openPast(n) {
   const p = past[n]; if (!p) return;
+  if (legalUrl(p.url)) p.url = notLegal(p.url); /* saved before legal pages were skipped */
   $("go").disabled = $("goRaw").disabled = false; /* leaving a slow page behind */
   const mine = ++pick; ++job; /* drops any AI answer still on its way for the page before */
   viewing = p.url; $("url").value = p.url; $("copy").checked = false; openList(false); syncHist();
@@ -2225,7 +2255,7 @@ function findSites(text) {
   for (let s of found) {
     s = s.replace(/[.:!?]+$/, "");
     if (!/^https?:/i.test(s) && /\.(jpe?g|png|gif|webp|svg|pdf|docx?|xlsx?|zip|txt|csv|html?|js|css|mp[34])$/i.test(s)) continue;
-    try { const u = new URL(/^https?:/i.test(s) ? s : "https://" + s); sites.set(shortUrl(u.href).toLowerCase(), u.href); } catch {}
+    try { const u = new URL(/^https?:/i.test(s) ? s : "https://" + s); if (legalUrl(u.href)) continue; sites.set(shortUrl(u.href).toLowerCase(), u.href); } catch {}
   }
   return [...sites];
 }
@@ -2473,7 +2503,7 @@ const ES = {
   "On the site: View source, select all, copy, paste here": "En el sitio: ver código fuente, seleccionar todo, copiar y pegar aquí",
   "Page HTML": "HTML de la página", "Redesign pasted HTML": "Rediseñar el HTML pegado",
   "Design": "Diseño", "Try another design": "Probar otro diseño", "Mobile": "Móvil", "Desktop": "Ordenador", "Full page": "Página completa", "Download": "Descargar",
-  "Redesign the whole site": "Rediseñar todo el sitio", "Page to preview": "Página a previsualizar",
+  "Redesign the whole site": "Rediseñar todo el sitio", "Page to preview": "Página a previsualizar", "Legal and privacy pages are not included.": "Las páginas legales y de privacidad no se incluyen.",
   "Publish online (free, on Surge.sh)": "Publicar en internet (gratis, en Surge.sh)",
   "page-name": "nombre-de-pagina", "Page name": "Nombre de la página",
   "Surge token": "Token de Surge",
@@ -2482,7 +2512,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 58.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 60.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
