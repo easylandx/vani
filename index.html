@@ -224,7 +224,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 61.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 62.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -399,6 +399,48 @@ function removeLegal(doc) {
 }
 const dropLegal = blocks => blocks.filter(b => !(b.type === "link" && legalLink(b)) && !(b.type === "h" && legalName(b.text)) && !CONSENT.test(b.text || ""))
   .map(b => b.links ? { ...b, links: b.links.filter(l => !legalLink(l)) } : b);
+
+/* ---------- the company's own logo ---------- */
+// partners, payment cards, grants and social icons are never taken for the company
+const NOT_LOGO = /partner|sponsor|client|payment|pago|paypal|visa|mastercard|bizum|kit.?digital|next.?generation|gobierno|feder|red\.es|instagram|facebook|whatsapp|youtube|tripadvisor|treatwell|trustpilot|badge|award|premio/i;
+function findLogo(doc, base) {
+  let best = "", top = 4; // needs more than one weak sign
+  [...doc.body.querySelectorAll("img")].forEach((img, i) => {
+    const src = safeUrl(bestSrc(img), base), link = img.closest("a[href]");
+    if (!src) return;
+    const own = [img.alt, img.className, img.id, src.startsWith("data:") ? "" : src.split("/").pop()].join(" ");
+    const around = [img.parentElement, img.parentElement?.parentElement, link].map(e => e && e !== doc.body ? e.getAttribute("class") + " " + e.id : "").join(" ");
+    if (NOT_LOGO.test(own + " " + around)) return;
+    let home = false;
+    try { const u = new URL(safeUrl(link?.getAttribute("href"), base)); home = u.hostname === new URL(base).hostname && /^\/((index\.\w+|[a-z]{2})\/?)?$/i.test(u.pathname); } catch {}
+    const score = (/custom-logo/i.test(own + around) ? 4 : 0) + (/logo/i.test(own) ? 4 : /logo|brand/i.test(around) ? 3 : 0)
+      + (img.closest("header,nav,[class*=header i],[id*=header i]") ? 3 : 0) + (home ? 3 : 0) + (i ? 0 : 1) - (img.closest("footer") ? 2 : 0);
+    if (score > top) { top = score; best = src; }
+  });
+  if (best) return best;
+  // otherwise the logo the business declares for search engines
+  for (const e of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    const m = /"logo"\s*:\s*(?:\{[^{}]*?"(?:url|contentUrl)"\s*:\s*)?"([^"]+)"/.exec(e.textContent);
+    const u = m && safeUrl(m[1].replace(/\\\//g, "/"), base);
+    if (u) return u;
+  }
+  return "";
+}
+// the same picture in another size counts as the same logo
+const picName = src => src.startsWith("data:") ? src : src.split(/[?#]/)[0].split("/").pop().replace(/(-\d+x\d+|-scaled)(?=\.\w+$)/, "");
+// a white or very light logo gets a dark backing, so it can be seen
+const LIGHT_LOGO = new Set();
+async function logoTone(src) {
+  if (!src) return;
+  try {
+    const got = await getImage(src); if (!got) return;
+    const bmp = await createImageBitmap(got.blob), cv = document.createElement("canvas"); cv.width = 64; cv.height = 64;
+    const x = cv.getContext("2d"); x.drawImage(bmp, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data; let solid = 0, light = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { solid++; if (d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114 > 215) light++; }
+    if (solid && solid < 4096 * .8 && light > solid * .3) LIGHT_LOGO.add(src);
+  } catch {}
+}
 
 /* ---------- 1. read every piece of content, in page order ---------- */
 const SKIP = new Set("SCRIPT STYLE NOSCRIPT TEMPLATE SVG CANVAS INPUT SELECT TEXTAREA LINK META HEAD".split(" "));
@@ -623,6 +665,7 @@ function extract(html, pageUrl) {
   doc.body.querySelectorAll("script,style,noscript,template").forEach(e => { if (e.tagName !== "STYLE") e.remove(); });
   const legal = [...new Map([...doc.body.querySelectorAll("a[href]")].map(a => ({ href: safeUrl(a.getAttribute("href"), base), label: clean(a.textContent) }))
     .filter(l => /^https?:/i.test(l.href) && l.label && words(l.label) < 10 && legalLink(l)).map(l => [l.href, l])).values()].slice(0, 4);
+  const logo = findLogo(doc, base);
   removeLegal(doc);
   dropTemporary(doc); dropWarnings(doc); pairCards(doc);
   const mobile = mobileNumber(doc, lang);
@@ -730,13 +773,14 @@ function extract(html, pageUrl) {
   const host = new URL(base || "https://page.local").hostname;
   const title = [h1?.text, meta("og:title"), doc.title, meta("og:site_name")].map(t => tidyTitle(clean(t || ""))).find(t => t && !DOMAIN.test(t) && !legalName(t)) || nameFromHost(host);
   const uniq = a => [...new Map(a.map(l => [l.label + l.href, l])).values()];
-  const hero = safeUrl(meta("og:image"), base);
+  let hero = safeUrl(meta("og:image"), base);
+  if (logo && hero && picName(hero) === picName(logo)) hero = "";
   const color = /^#[0-9a-f]{6}$/i.test(meta("theme-color")) ? meta("theme-color") : "";
   // bare "Instagram" style buttons move to the footer row, so they are not listed twice
   const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
   const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
-  const keep = dropLegal(blocks).filter(b => !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
-  return { legal, info, social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: [meta("description"), meta("og:description")].map(clean).find(t => t && !CONSENT.test(t)) || "", lang: doc.documentElement.lang || "en",
+  const keep = dropLegal(blocks).filter(b => !(logo && b.type === "img" && picName(b.src) === picName(logo)) && !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
+  return { logo, legal, info, social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: [meta("description"), meta("og:description")].map(clean).find(t => t && !CONSENT.test(t)) || "", lang: doc.documentElement.lang || "en",
     site: [meta("og:site_name"), ...doc.title.split(/\s[|\-–—:]\s|:\s/)].map(clean).find(t => t && !legalName(t)) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l) && !CONSENT.test(l.label)), hero, color, base };
 }
 
@@ -855,7 +899,7 @@ a{color:var(--ac)}img{max-width:100%;max-height:70vh;width:auto;height:auto;bord
 h1,h2,h3{font-family:var(--h);line-height:1.08;letter-spacing:-.03em;margin:0 0 .5em;text-wrap:balance}
 h1{font-size:clamp(2.4rem,7vw,5.5rem)}h2{font-size:clamp(1.7rem,4vw,2.8rem)}h3{font-size:1.25rem}
 .top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:12px clamp(14px,4vw,32px);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px)}
-.top b{font-family:var(--h)}.brand{color:inherit;text-decoration:none}.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto}@media(max-width:700px){.top{position:static}}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
+.top b{font-family:var(--h)}.brand{color:inherit;text-decoration:none}.top .logo{display:block;height:52px!important;width:auto!important;max-width:min(220px,60vw);object-fit:contain!important;background:#fff;padding:4px 8px;border-radius:8px}.top .logo.light{background:#1c1c1c}.top .logo+span{display:none}.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto}@media(max-width:700px){.top{position:static}}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
 main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,3vw,24px) 90px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .hero{display:grid;gap:28px;align-items:center}.hero.split{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .lead{font-size:clamp(1.1rem,2.2vw,1.4rem);color:var(--mut)}
@@ -997,12 +1041,12 @@ function bestSrc(node) {
 // measured here because the finished page runs no scripts
 async function measure(c) {
   const list = c.blocks.filter(b => b.type === "img").map(b => b.src).concat(c.hero || []).filter(src => !SIZES.has(src)).slice(0, 80);
-  await Promise.all(list.map(src => new Promise(done => {
+  await Promise.all([logoTone(c.logo), ...list.map(src => new Promise(done => {
     const i = new Image(), timer = setTimeout(done, 6000);
     i.onload = () => { SIZES.set(src, [i.naturalWidth, i.naturalHeight]); clearTimeout(timer); done(); };
     i.onerror = () => { SIZES.set(src, [0, 0]); clearTimeout(timer); done(); }; // broken: left out of the new page
     i.referrerPolicy = "no-referrer"; i.src = src;
-  })));
+  }))]);
 }
 // "name 165€ name 205€" becomes a price list
 function prices(text) {
@@ -1104,7 +1148,10 @@ const facts4bots = c => {
 // links back to the site being redesigned; data-original keeps them pointing there in downloads
 const origin = c => /^https?:/i.test(c.base || "") ? c.base : "";
 const back = (href, html, cls = "") => `<a ${cls ? `class="${cls}" ` : ""}data-original href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
-const brand = c => origin(c) ? back(origin(c), esc(short(c.site, 70)), "brand") : esc(short(c.site, 70));
+const brand = c => {
+  const name = esc(short(c.site, 70)), inner = c.logo ? `<img class="logo${LIGHT_LOGO.has(c.logo) ? " light" : ""}" src="${esc(c.logo)}" alt="${name}"><span>${name}</span>` : name;
+  return origin(c) ? back(origin(c), inner, "brand") : inner;
+};
 const domain = c => origin(c) ? new URL(origin(c)).hostname.replace(/^www\./, "") : "";
 const VISIT = { es: "Web original", ca: "Web original", fr: "Site original", de: "Originalseite", it: "Sito originale", pt: "Site original", en: "Original website" };
 const visit = c => origin(c) ? back(origin(c), (VISIT[c.lang.slice(0, 2).toLowerCase()] || VISIT.en) + " ↗", "visit") : "";
@@ -2526,7 +2573,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 61.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 62.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
