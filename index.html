@@ -224,7 +224,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 65.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 68.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1885,7 +1885,7 @@ function sendLinks() {
   const wa = $("goWa");
   wa.href = (phone ? "whatsapp://send?" : "https://web.whatsapp.com/send?") + (n ? "phone=" + n + "&" : "") + "text=" + enc(msg);
   if (!phone) { wa.target = "_blank"; wa.rel = "noopener"; }
-  const q = ["subject=" + enc(es ? "Una idea de diseño para su web" : "A design idea for your website"), "body=" + enc(msg.replace(/\n/g, "\r\n"))];
+  const q = ["subject=" + enc(es ? `Una idea de rediseño para la web de ${short(content.site.split(",")[0], 45)}` : `A redesign idea for the ${short(content.site.split(",")[0], 45)} website`), "body=" + enc(msg.replace(/\n/g, "\r\n"))];
   if ($("scc").value.trim()) q.unshift("cc=" + enc($("scc").value.trim()).replace(/%40/g, "@"));
   const mail = $("goMail"), to = enc($("smail").value.trim()).replace(/%40/g, "@");
   // on a computer the proposal opens as a Gmail draft in a new tab; on a phone, in the mail app
@@ -1904,8 +1904,8 @@ $("send").onclick = () => {
   $("smine").value = saved("vani-mywa");
   const name = content.site;
   $("smsg").value = /^es/i.test(content.lang)
-    ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de diseño para la web de ${name}, sin compromiso:\n${linkMark()}\n¿Les gustaría comentarla?`
-    : `Hello! I’m writing from EasyLandx. I made a design idea for the ${name} website, with no obligation:\n${linkMark()}\nWould you like to talk about it?`;
+    ? `¡Hola! Les escribo de EasyLandx. He preparado una idea de rediseño para la web de ${name}, sin compromiso:\n${linkMark()}\n¿Les gustaría comentarla?`
+    : `Hello! I’m writing from EasyLandx. I made a redesign idea for the ${name} website, with no obligation:\n${linkMark()}\nWould you like to talk about it?`;
   // already online: use that address instead of asking to publish again
   const from = original.url || content.base || "";
   const done = justPublished?.content === content ? justPublished : from && pubList().find(x => x.from === from);
@@ -2518,7 +2518,7 @@ function postData() {
   const from = original.url || content.base || "";
   const done = justPublished?.content === content ? justPublished : from && pubList().find(x => x.from === from);
   const url = done ? done.url : "", name = content.site.split(",")[0];
-  const text = TT(`A new design idea for the ${name} website`, `Una idea de diseño para la web de ${name}`);
+  const text = TT(`A new design idea for the ${name} website`, `Una idea de rediseño para la web de ${name}`);
   return { url, full: [text, url].filter(Boolean).join("\n") };
 }
 const openTab = href => window.open(href, "_blank", "noopener");
@@ -2613,7 +2613,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 65.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 68.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
