@@ -224,7 +224,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 60.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 61.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -364,10 +364,11 @@ function safeUrl(raw, base) {
 // whole address segments only, so a shop's "/cookies" or a lawyer's "/proteccion-de-datos" stays
 const LEGAL_PATH = /^(aviso-?legal(es)?|nota-legal|legal(-notice|-advice)?|(politica|declaracion)-?(de-)?(privacidad|cookies|proteccion-de-datos)(-[a-z-]+)?|privacidad|privacy(-policy|-notice|-statement)?|cookies?-policy|(terminos|condiciones)(-[a-z-]+)?|terms(-[a-z-]+)?|rgpd|gdpr|lssi(-ce)?)(-\d+)?$/;
 const LEGAL_LABEL = /aviso legal|nota legal|legal notice|pol[ií]tica (de )?(privacidad|cookies|protecci[oó]n de datos)|(configuraci[oó]n|ajustes|preferencias) de (las )?cookies|cookies? (policy|settings|preferences)|privacy (policy|notice|statement)|t[eé]rminos (y|de) |condiciones (generales|legales|de (uso|venta|compra|contrataci[oó]n))|terms (and|&|of) |^\W*(privacidad|privacy|legal|terms|rgpd|gdpr)\W*$/i;
-const CONSENT = /(utiliza(mos)?|usa(mos)?) cookies|cookies propias|we use cookies|(site|website) uses cookies|acepto (la |el |las |los )?(pol[ií]tica|aviso legal|condiciones|t[eé]rminos)|i (have read and )?(accept|agree)\b.{0,30}(privacy|terms)/i;
+const CONSENT = /(aceptar|rechazar|configurar)( todas)?( las)? cookies|(accept|reject|manage)( all)? cookies|(utiliza(mos)?|usa(mos)?) cookies|cookies propias|we use cookies|(site|website) uses cookies|acepto (la |el |las |los )?(pol[ií]tica|aviso legal|condiciones|t[eé]rminos)|i (have read and )?(accept|agree)\b.{0,30}(privacy|terms)/i;
 function legalUrl(href) {
   try {
-    const last = decodeURIComponent(new URL(href).pathname).replace(/\/+$/, "").split("/").pop().replace(/\.(html?|php|aspx?)$/i, "");
+    const u = new URL(href); if (/aviso-?legal|politica-?(de-?)?(privacidad|cookies)/i.test(u.pathname.replace(/_/g, "-"))) return true;
+    const last = decodeURIComponent(u.pathname).replace(/\/+$/, "").split("/").pop().replace(/\.(html?|php|aspx?)$/i, "");
     return LEGAL_PATH.test(last.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[_ ]+/g, "-"));
   } catch { return false; }
 }
@@ -375,17 +376,29 @@ const legalName = t => !!t && words(t) < 10 && LEGAL_LABEL.test(t);
 const legalLink = l => legalName(l.label) || legalUrl(l.href);
 // a legal address opens the home page of the same site instead
 const notLegal = url => legalUrl(url) ? new URL("/", url).href : url;
-function dropLegal(blocks) {
-  let under = 0; // level of the legal heading whose section is being skipped
-  return blocks.filter(b => {
-    if (b.type === "h") {
-      if (under && b.level > under) return false;
-      under = legalName(b.text) ? b.level || 3 : 0;
-      return !under;
-    }
-    return !under && !(b.type === "link" && legalLink(b)) && !CONSENT.test(b.text || "");
-  }).map(b => b.links ? { ...b, links: b.links.filter(l => !legalLink(l)) } : b);
+// hidden pop-ups and legal sections that sit inside a normal page are taken out before reading it
+const POPUP = 'dialog,[role=dialog],[aria-modal],[class*=modal],[id*=modal],[class*=popup],[id*=popup],[class*=lightbox]';
+const heading = e => /^H[1-6]$/.test(e.tagName) ? +e.tagName[1] : Math.min(7, ...[...e.querySelectorAll("h1,h2,h3,h4,h5,h6")].map(h => +h.tagName[1]));
+function removeLegal(doc) {
+  const body = doc.body;
+  // a pop-up is small beside the page; a wrapper that holds most of it is not one
+  const whole = body.textContent.length, pop = e => { const p = e.closest(POPUP); return p && p !== body && !p.querySelector("nav,main,footer") && p.textContent.length < whole * .8 ? p : null; };
+  body.querySelectorAll('[id*=cookie i],[class*=cookie i],[id*=gdpr i],[class*=gdpr i],[id*=rgpd i],[class*=rgpd i],' + POPUP).forEach(e => {
+    const t = clean(e.textContent);
+    if (e !== body && !e.querySelector("nav,main,footer,h1") && t.length < whole * .8 && (CONSENT.test(t) || LEGAL_LABEL.test(t.slice(0, 60)))) e.remove();
+  });
+  body.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach(h => {
+    if (!body.contains(h) || !legalName(clean(h.textContent))) return;
+    const box = pop(h); if (box) return box.remove();
+    const level = +h.tagName[1];
+    let at = h; // a heading alone in its own wrapper: the text is beside the wrapper
+    while (at.parentElement !== body && !at.nextElementSibling && clean(at.parentElement.textContent) === clean(h.textContent)) at = at.parentElement;
+    while (at.nextElementSibling && heading(at.nextElementSibling) > level && !at.nextElementSibling.matches("nav,footer,header,main")) at.nextElementSibling.remove();
+    at.remove();
+  });
 }
+const dropLegal = blocks => blocks.filter(b => !(b.type === "link" && legalLink(b)) && !(b.type === "h" && legalName(b.text)) && !CONSENT.test(b.text || ""))
+  .map(b => b.links ? { ...b, links: b.links.filter(l => !legalLink(l)) } : b);
 
 /* ---------- 1. read every piece of content, in page order ---------- */
 const SKIP = new Set("SCRIPT STYLE NOSCRIPT TEMPLATE SVG CANVAS INPUT SELECT TEXTAREA LINK META HEAD".split(" "));
@@ -608,6 +621,9 @@ function extract(html, pageUrl) {
   const info = businessInfo(doc);
   doc.body.querySelectorAll(JUNK).forEach(e => e.remove());
   doc.body.querySelectorAll("script,style,noscript,template").forEach(e => { if (e.tagName !== "STYLE") e.remove(); });
+  const legal = [...new Map([...doc.body.querySelectorAll("a[href]")].map(a => ({ href: safeUrl(a.getAttribute("href"), base), label: clean(a.textContent) }))
+    .filter(l => /^https?:/i.test(l.href) && l.label && words(l.label) < 10 && legalLink(l)).map(l => [l.href, l])).values()].slice(0, 4);
+  removeLegal(doc);
   dropTemporary(doc); dropWarnings(doc); pairCards(doc);
   const mobile = mobileNumber(doc, lang);
   const bg = backgrounds(doc);
@@ -710,20 +726,18 @@ function extract(html, pageUrl) {
   }
   walk(doc.body, "p"); flush();
 
-  const h1 = blocks.find(b => b.type === "h" && b.level === 1);
+  const h1 = blocks.find(b => b.type === "h" && b.level === 1 && !legalName(b.text));
   const host = new URL(base || "https://page.local").hostname;
-  const title = [h1?.text, meta("og:title"), doc.title, meta("og:site_name")].map(t => tidyTitle(clean(t || ""))).find(t => t && !DOMAIN.test(t)) || nameFromHost(host);
+  const title = [h1?.text, meta("og:title"), doc.title, meta("og:site_name")].map(t => tidyTitle(clean(t || ""))).find(t => t && !DOMAIN.test(t) && !legalName(t)) || nameFromHost(host);
   const uniq = a => [...new Map(a.map(l => [l.label + l.href, l])).values()];
   const hero = safeUrl(meta("og:image"), base);
   const color = /^#[0-9a-f]{6}$/i.test(meta("theme-color")) ? meta("theme-color") : "";
   // bare "Instagram" style buttons move to the footer row, so they are not listed twice
   const repeated = l => l.href && network(l.href) && clean(l.label || "").toLowerCase() === network(l.href).toLowerCase();
   const share = h => /sharer|\/share(Article)?\b|\/intent\/|pin\/create/i.test(h || "");
-  const legal = [...new Map(blocks.flatMap(b => b.type === "link" ? [b] : b.links || []).concat(nav, foot)
-    .filter(l => /^https?:/i.test(l.href || "") && legalLink(l) && words(l.label) < 10).map(l => [l.href, { href: l.href, label: l.label }])).values()].slice(0, 4);
   const keep = dropLegal(blocks).filter(b => !wpJunk(b) && !(b.type === "link" && (repeated(b) || share(b.href))));
   return { legal, info, social, whatsapp: whatsapp || (mobile ? "https://wa.me/" + mobile : ""), mobile, title, h1, desc: [meta("description"), meta("og:description")].map(clean).find(t => t && !CONSENT.test(t)) || "", lang: doc.documentElement.lang || "en",
-    site: clean(meta("og:site_name") || doc.title.split(/\s[|\-–—:]\s|:\s/)[0]) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l) && !CONSENT.test(l.label)), hero, color, base };
+    site: [meta("og:site_name"), ...doc.title.split(/\s[|\-–—:]\s|:\s/)].map(clean).find(t => t && !legalName(t)) || title, blocks: keep, nav: uniq(nav).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l)), foot: uniq(foot).filter(l => !repeated(l) && !wpJunk(l) && !legalLink(l) && !CONSENT.test(l.label)), hero, color, base };
 }
 
 /* ---------- 2. restructure into sections ---------- */
@@ -2512,7 +2526,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 60.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 61.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
