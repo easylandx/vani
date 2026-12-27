@@ -105,6 +105,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
 #pubsL li{position:relative;background:#fff;border:1px solid #b9d96a;border-radius:14px;padding:10px 46px 10px 14px;margin-bottom:8px;overflow-wrap:anywhere}
 #pubsL p{margin:2px 0;font-size:.9rem}#pubsL a{color:#063b40}#pubsL small{color:#2f5a55}
 #pubsL button.kill{position:static;width:auto;height:auto;margin-top:6px;padding:6px 14px;border:1px solid #b3261e;border-radius:99px;background:#fff;color:#b3261e}
+#pubsL button.reopen{position:static;width:auto;height:auto;margin:6px 8px 0 0;padding:6px 14px;border:1px solid #063b40;border-radius:99px;background:#063b40;color:#c6ff3d}
 #pubsL button[data-i]{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;color:#b3261e}
 </style>
 <!-- Google tag (gtag.js) -->
@@ -224,7 +225,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 68.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 69.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1817,16 +1818,28 @@ function showPubs() {
   $("pubsH").textContent = (es ? "Webs publicadas" : "Published websites") + ` (${list.length})`;
   $("pubsL").innerHTML = list.map((x, i) => `<li><b>${esc(x.name)}</b> <small>${x.preview ? (es ? "Vista previa" : "Preview") + " · " : ""}${new Date(x.at).toLocaleDateString(es ? "es-ES" : "en-GB")}</small>
 <p>${es ? "Nueva:" : "New:"} ${link(x.url)}</p><p>${es ? "Original:" : "Original:"} ${/^https?:/i.test(x.from) ? link(x.from) : es ? "HTML pegado" : "pasted HTML"}</p>
-<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button>${surgeHost(x.url) ? `<button type="button" class="kill" data-kill="${i}">${es ? "Borrar web" : "Delete site"}</button>` : ""}</li>`).join("") || `<li>${es ? "Todavía no hay ninguna." : "None yet."}</li>`;
+<button type="button" data-i="${i}" aria-label="${es ? "Quitar de la lista" : "Remove from the list"}" title="${es ? "Quitar de la lista (la web sigue publicada)" : "Remove from the list (the site stays online)"}">✕</button>${surgeHost(x.url) ? `<button type="button" class="kill" data-kill="${i}">${es ? "Borrar web" : "Delete site"}</button>` : ""}${/^https?:/i.test(x.from) ? `<button type="button" class="reopen" data-open="${i}">${es ? "Abrir diseño" : "Open design"}</button>` : ""}</li>`).join("") || `<li>${es ? "Todavía no hay ninguna." : "None yet."}</li>`;
 }
 function notePub(url, from, name, preview) {
-  savePubs([{ url, from, name, preview: !!preview, at: Date.now() }, ...pubList().filter(x => x.url !== url)].slice(0, 200));
+  const look = from && from === original.url ? { theme, design, headline: ownHeadline, own } : undefined;
+  savePubs([{ url, from, name, preview: !!preview, at: Date.now(), look }, ...pubList().filter(x => x.url !== url)].slice(0, 200));
 }
 $("pubsL").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.open !== undefined) return reopen(pubList()[+b.dataset.open]);
   if (b.dataset.kill !== undefined) return deleteSite(pubList()[+b.dataset.kill], b);
   savePubs(pubList().filter((_, i) => i !== +b.dataset.i));
 };
+// brings a published site back into the preview, to send it again or change it
+async function reopen(x) {
+  if (!x) return;
+  let n = past.findIndex(p => p.url === x.from);
+  if (n < 0) { remember(x.from, ""); await pageStore("readwrite", s => s.delete(x.from)); n = past.findIndex(p => p.url === x.from); }
+  if (x.look) Object.assign(past[n], x.look, { picked: true });
+  const done = openPast(n);
+  $("f").scrollIntoView({ behavior: "smooth" });
+  await done;
+}
 function surgeHost(u) { try { const n = new URL(u).hostname; return /^[a-z0-9-]+\.surge\.sh$/.test(n) ? n : ""; } catch { return ""; } }
 async function deleteSite(x, button) {
   const es = lang === "es", domain = x && surgeHost(x.url), token = $("stoken").value.trim();
@@ -2613,7 +2626,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 68.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 69.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
