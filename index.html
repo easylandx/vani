@@ -224,7 +224,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 64.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 65.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -1421,7 +1421,7 @@ main .hero>img.big.wide,main .hero>img.big.tall{width:100%;max-width:100%;height
 main .hero>img.big.wide{aspect-ratio:16/9!important}main .hero>img.big.tall{aspect-ratio:4/5!important}
 @media(min-width:800px){.hero.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;align-items:center}.hero.side h1{font-size:clamp(2.6rem,5vw,4.6rem)!important}main .hero.side>img.big.tall{margin-top:0}.hero.side>div{container-type:inline-size}}
 @media(max-width:799px){main .hero>img.big.wide{aspect-ratio:4/3!important}}
-.top img.logo{display:block;height:56px!important;width:auto!important;max-width:min(170px,45vw)!important;max-height:56px!important;object-fit:contain!important;margin:0!important;padding:0!important;border:0!important;border-radius:4px!important;box-shadow:none!important;transform:none!important;rotate:none!important;background:#fff;outline:4px solid #fff}.top img.logo.light{background:#1c1c1c;outline-color:#1c1c1c}.top img.logo+span{display:none!important}.top .in{align-items:center}
+.top img.logo{display:block;height:88px!important;width:auto!important;max-width:min(260px,55vw)!important;max-height:88px!important;object-fit:contain!important;margin:0!important;padding:0!important;border:0!important;border-radius:4px!important;box-shadow:none!important;transform:none!important;rotate:none!important;background:#fff;outline:4px solid #fff}.top img.logo.light{background:#1c1c1c;outline-color:#1c1c1c}.top img.logo+span{display:none!important}.top .in{align-items:center}
 ${INFO_CSS}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}.top{position:static!important}.top nav{flex-wrap:nowrap!important;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap;scrollbar-width:none}.top nav a{flex:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
@@ -2613,7 +2613,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 64.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 65.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
