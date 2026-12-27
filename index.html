@@ -224,7 +224,7 @@ label.opt{min-height:48px;max-width:calc(100% - 140px)}
   <p id="pubsNote"></p>
   <ul id="pubsL"></ul>
 </details>
-<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 62.</p>
+<p class="legal">Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 64.</p>
 </main>
 <dialog id="sendBox" aria-labelledby="sendT"><div class="in">
 <button type="button" id="sendX" aria-label="Close">✕</button>
@@ -441,6 +441,43 @@ async function logoTone(src) {
     if (solid && solid < 4096 * .8 && light > solid * .3) LIGHT_LOGO.add(src);
   } catch {}
 }
+
+/* ---------- the same logo saved as another file: compared by how it looks ---------- */
+const LOGO_COPY = new Set(), copyKey = (logo, src) => logo + " " + src;
+// the drawing without its margins, as a small grey thumbnail
+async function looks(src) {
+  try {
+    const got = await getImage(src); if (!got) return null;
+    const bmp = await createImageBitmap(got.blob), k = Math.min(1, 200 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const x = cv.getContext("2d", { willReadFrequently: true });
+    x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    let left = w, top = h, right = -1, bottom = -1;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const at = (j * w + i) * 4;
+      if (Math.abs(d[at] - d[0]) + Math.abs(d[at + 1] - d[1]) + Math.abs(d[at + 2] - d[2]) > 60) {
+        left = Math.min(left, i); right = Math.max(right, i); top = Math.min(top, j); bottom = Math.max(bottom, j);
+      }
+    }
+    if (right - left < 8 || bottom - top < 8) return null;
+    const small = document.createElement("canvas"); small.width = small.height = 24;
+    const y = small.getContext("2d"); y.drawImage(cv, left, top, right - left + 1, bottom - top + 1, 0, 0, 24, 24);
+    const t = y.getImageData(0, 0, 24, 24).data, grey = [];
+    for (let i = 0; i < t.length; i += 4) grey.push(t[i] * .299 + t[i + 1] * .587 + t[i + 2] * .114);
+    return { ratio: (right - left + 1) / (bottom - top + 1), grey };
+  } catch { return null; }
+}
+const sameLook = (a, b) => !!a && !!b && Math.abs(Math.log(a.ratio / b.ratio)) < .15 && a.grey.reduce((n, v, i) => n + Math.abs(v - b.grey[i]), 0) / a.grey.length < 20;
+async function findCopies(c) {
+  if (!c.logo) return;
+  const logo = await looks(c.logo); if (!logo) return;
+  const list = [...new Set(c.blocks.filter(b => b.type === "img").map(b => b.src).concat(c.hero || []))].slice(0, 40);
+  await Promise.all(list.map(async src => { if (sameLook(logo, await looks(src))) LOGO_COPY.add(copyKey(c.logo, src)); }));
+}
+const withoutCopies = c => !c.logo ? c : { ...c, hero: LOGO_COPY.has(copyKey(c.logo, c.hero)) ? "" : c.hero,
+  blocks: c.blocks.filter(b => !(b.type === "img" && LOGO_COPY.has(copyKey(c.logo, b.src)))) };
 
 /* ---------- 1. read every piece of content, in page order ---------- */
 const SKIP = new Set("SCRIPT STYLE NOSCRIPT TEMPLATE SVG CANVAS INPUT SELECT TEXTAREA LINK META HEAD".split(" "));
@@ -899,7 +936,7 @@ a{color:var(--ac)}img{max-width:100%;max-height:70vh;width:auto;height:auto;bord
 h1,h2,h3{font-family:var(--h);line-height:1.08;letter-spacing:-.03em;margin:0 0 .5em;text-wrap:balance}
 h1{font-size:clamp(2.4rem,7vw,5.5rem)}h2{font-size:clamp(1.7rem,4vw,2.8rem)}h3{font-size:1.25rem}
 .top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:12px clamp(14px,4vw,32px);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px)}
-.top b{font-family:var(--h)}.brand{color:inherit;text-decoration:none}.top .logo{display:block;height:52px!important;width:auto!important;max-width:min(220px,60vw);object-fit:contain!important;background:#fff;padding:4px 8px;border-radius:8px}.top .logo.light{background:#1c1c1c}.top .logo+span{display:none}.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto}@media(max-width:700px){.top{position:static}}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
+.top b{font-family:var(--h)}.brand{color:inherit;text-decoration:none}.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto}@media(max-width:700px){.top{position:static}}.top nav a{color:var(--fg);text-decoration:none;font-size:.9rem}
 main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,3vw,24px) 90px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .hero{display:grid;gap:28px;align-items:center}.hero.split{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .lead{font-size:clamp(1.1rem,2.2vw,1.4rem);color:var(--mut)}
@@ -1041,7 +1078,7 @@ function bestSrc(node) {
 // measured here because the finished page runs no scripts
 async function measure(c) {
   const list = c.blocks.filter(b => b.type === "img").map(b => b.src).concat(c.hero || []).filter(src => !SIZES.has(src)).slice(0, 80);
-  await Promise.all([logoTone(c.logo), ...list.map(src => new Promise(done => {
+  await Promise.all([logoTone(c.logo), findCopies(c), ...list.map(src => new Promise(done => {
     const i = new Image(), timer = setTimeout(done, 6000);
     i.onload = () => { SIZES.set(src, [i.naturalWidth, i.naturalHeight]); clearTimeout(timer); done(); };
     i.onerror = () => { SIZES.set(src, [0, 0]); clearTimeout(timer); done(); }; // broken: left out of the new page
@@ -1384,6 +1421,7 @@ main .hero>img.big.wide,main .hero>img.big.tall{width:100%;max-width:100%;height
 main .hero>img.big.wide{aspect-ratio:16/9!important}main .hero>img.big.tall{aspect-ratio:4/5!important}
 @media(min-width:800px){.hero.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;align-items:center}.hero.side h1{font-size:clamp(2.6rem,5vw,4.6rem)!important}main .hero.side>img.big.tall{margin-top:0}.hero.side>div{container-type:inline-size}}
 @media(max-width:799px){main .hero>img.big.wide{aspect-ratio:4/3!important}}
+.top img.logo{display:block;height:56px!important;width:auto!important;max-width:min(170px,45vw)!important;max-height:56px!important;object-fit:contain!important;margin:0!important;padding:0!important;border:0!important;border-radius:4px!important;box-shadow:none!important;transform:none!important;rotate:none!important;background:#fff;outline:4px solid #fff}.top img.logo.light{background:#1c1c1c;outline-color:#1c1c1c}.top img.logo+span{display:none!important}.top .in{align-items:center}
 ${INFO_CSS}
 @media(max-width:700px){h1{font-size:clamp(2.4rem,12vw,3.6rem)}.go.float{display:inline-flex}.go.small{display:none}.top{position:static!important}.top nav{flex-wrap:nowrap!important;overflow-x:auto;width:100%;margin-left:0;white-space:nowrap;scrollbar-width:none}.top nav a{flex:none}}</style></head><body>
 <header class="top"><div class="in"><b>${brand(c)}</b><nav>${c.nav.filter(l => !LEGAL.test(l.label) && words(l.label) < 4).slice(0, 5).map(l => e.action && PRICE.test(l.label) ? goes(e.action.href, esc(l.label)) : back(l.href, esc(l.label))).join("")}</nav></div></header>
@@ -1408,7 +1446,7 @@ ${FIT_JS}
 }
 
 // some sites refuse pictures asked for from another address, so none is sent; a picture that still fails leaves no hole
-const render = (c, key, design) => focus(c, key, design).replace(/<img /g, `<img referrerpolicy="no-referrer" onerror="(this.closest('.pics a')||this).remove()" `);
+const render = (c, key, design) => focus(withoutCopies(c), key, design).replace(/<img /g, `<img referrerpolicy="no-referrer" onerror="(this.closest('.pics a')||this).remove()" `);
 
 /* ---------- AI requests ---------- */
 const workerUrl = () => $("worker").value.trim().replace(/\/+$/, "") || WORKER;
@@ -1532,6 +1570,7 @@ async function wholeSite(id) {
       const keys = [pageKey(url), pageKey(p.url)];
       // skip redirects that leave the site or land on a page we already have
       if (!c.blocks.length || host(p.url) !== host(siteUrl) || pages.some(x => x.keys.includes(keys[1]))) continue;
+      await measure(c);
       keys.forEach(k => seen.add(k));
       pages.push({ keys, content: c, file: fileName(p.url, used) });
       add(internal(c));
@@ -2185,6 +2224,7 @@ async function go(href) {
     try {
       const p = await read(href), c = extract(p.html, p.url);
       if (!c.blocks.length) throw 0;
+      await measure(c);
       const used = new Set(pages.map(x => x.file.replace(/\.html$/, "")));
       i = pages.push({ keys: [pageKey(href), pageKey(p.url)], content: c, file: fileName(p.url, used) }) - 1;
       pageList(); say("Page added.");
@@ -2573,7 +2613,7 @@ const ES = {
   "This is my site, or I have permission to publish its content": "Este es mi sitio, o tengo permiso para publicar su contenido",
   "Publishing to a name you already use replaces that site.": "Publicar con un nombre que ya usas reemplaza ese sitio.", "Publish": "Publicar",
   "Redesigned website preview": "Vista previa de la web rediseñada",
-  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 62.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
+  "Only redesign sites you own or have permission to use. The page text is sent to Cloudflare Workers AI only when you use AI design or improve the copy. Version 64.": "Rediseña solo sitios que sean tuyos o que tengas permiso para usar. El texto de la página se envía a Cloudflare Workers AI solo cuando usas el diseño con IA o mejoras los textos. Versión 58.",
   "Share on WhatsApp": "Compartir por WhatsApp", "How Vani works": "Cómo funciona Vani", "Close": "Cerrar"
 };
 /* design list: group names, style names and what each suits */
